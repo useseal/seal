@@ -1,0 +1,17 @@
+{
+  "name": "@sentinel/mcp-proxy",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -b",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sentinel/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "tsup": "^8.3.5"
+  }
+}

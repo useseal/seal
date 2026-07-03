@@ -1,0 +1,11 @@
+export const SHARED_PACKAGE = "@sentinel/shared" as const;
+
+export * from "./result.js";
+export * from "./errors.js";
+export * from "./canonicalize.js";
+export * from "./schemas/json.js";
+export * from "./schemas/enums.js";
+export * from "./schemas/approval.js";
+export * from "./schemas/policy.js";
+export * from "./schemas/audit.js";
+export * from "./schemas/webhook.js";

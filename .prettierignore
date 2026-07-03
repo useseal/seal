@@ -1,0 +1,12 @@
+**/dist/**
+**/dist-tsc/**
+**/coverage/**
+**/.next/**
+**/node_modules/**
+pnpm-lock.yaml
+**/drizzle/**/*.sql
+**/drizzle/meta/**
+
+# Author-owned planning docs (source of truth) — do not reformat.
+PROJECT.md
+tasks/

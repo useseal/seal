@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "./dist-tsc",
+    "emitDeclarationOnly": true,
+    "tsBuildInfoFile": "./dist-tsc/.tsbuildinfo"
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["dist", "dist-tsc", "node_modules", "**/*.test.ts"]
+}
