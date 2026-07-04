@@ -1,11 +1,5 @@
 import { z } from "zod";
 
-/**
- * Enum value tuples are the single source of truth. Both the Zod schemas here and
- * the Drizzle `pgEnum`s (task 0.4) import these tuples, so DB and protocol can never
- * drift — a compile-time cross-check (acceptance criterion of 0.4).
- */
-
 export const approvalStatusValues = [
   "pending",
   "approved",
@@ -16,7 +10,6 @@ export const approvalStatusValues = [
 export const ApprovalStatus = z.enum(approvalStatusValues);
 export type ApprovalStatus = z.infer<typeof ApprovalStatus>;
 
-/** Valid state transitions for an ApprovalRequest (PROJECT.md §5 invariant). */
 export const APPROVAL_TRANSITIONS: Record<ApprovalStatus, readonly ApprovalStatus[]> = {
   pending: ["approved", "rejected", "expired", "escalated"],
   approved: [],
@@ -60,3 +53,7 @@ export type Plan = z.infer<typeof Plan>;
 export const approverChannelValues = ["slack", "email", "dashboard"] as const;
 export const ApproverChannel = z.enum(approverChannelValues);
 export type ApproverChannel = z.infer<typeof ApproverChannel>;
+
+export const apiKeyScopeValues = ["approvals:write", "approvals:read", "audit:read"] as const;
+export const ApiKeyScope = z.enum(apiKeyScopeValues);
+export type ApiKeyScope = z.infer<typeof ApiKeyScope>;

@@ -3,12 +3,17 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "sentinel-mcp-proxy": "dist/index.js"
+  },
   "scripts": {
     "build": "tsup",
+    "start": "node dist/index.js",
     "typecheck": "tsc -b",
     "test": "vitest run"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "@sentinel/shared": "workspace:*"
   },
   "devDependencies": {
