@@ -9,3 +9,4 @@ export * from "./schemas/approval.js";
 export * from "./schemas/policy.js";
 export * from "./schemas/audit.js";
 export * from "./schemas/webhook.js";
+export * from "./webhook-signature.js";

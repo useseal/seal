@@ -20,6 +20,21 @@ export const webhookEventTypeValues = [
 export const WebhookEventType = z.enum(webhookEventTypeValues);
 export type WebhookEventType = z.infer<typeof WebhookEventType>;
 
+export const WebhookEndpointInput = z.object({
+  url: z.string().url(),
+  events: z.array(WebhookEventType).min(1),
+});
+export type WebhookEndpointInput = z.infer<typeof WebhookEndpointInput>;
+
+export const WebhookEndpointView = z.object({
+  id: z.string().uuid(),
+  url: z.string(),
+  events: z.array(WebhookEventType),
+  enabled: z.boolean(),
+  createdAt: z.string().datetime(),
+});
+export type WebhookEndpointView = z.infer<typeof WebhookEndpointView>;
+
 export const WebhookEvent = z.object({
   id: z.string().uuid(),
   type: WebhookEventType,

@@ -23,3 +23,6 @@ Thumbs.db
 !.vscode/extensions.json
 
 .turbo/
+
+# Claude Code personal settings
+.claude/settings.local.json
