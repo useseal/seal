@@ -54,6 +54,12 @@ export const approverChannelValues = ["slack", "email", "dashboard"] as const;
 export const ApproverChannel = z.enum(approverChannelValues);
 export type ApproverChannel = z.infer<typeof ApproverChannel>;
 
-export const apiKeyScopeValues = ["approvals:write", "approvals:read", "audit:read"] as const;
+export const apiKeyScopeValues = [
+  "approvals:write",
+  "approvals:read",
+  "audit:read",
+  "webhooks:write",
+  "webhooks:read",
+] as const;
 export const ApiKeyScope = z.enum(apiKeyScopeValues);
 export type ApiKeyScope = z.infer<typeof ApiKeyScope>;
