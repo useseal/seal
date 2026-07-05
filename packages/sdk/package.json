@@ -3,6 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "description": "Client SDK for the Sentinel approval API: gate.require(), resume(), and verifyWebhook().",
+  "license": "MIT",
+  "keywords": [
+    "approval",
+    "human-in-the-loop",
+    "agent",
+    "webhook",
+    "sentinel"
+  ],
   "sideEffects": false,
   "exports": {
     ".": {

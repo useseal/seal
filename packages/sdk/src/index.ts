@@ -1,5 +1,30 @@
-// Real SDK surface (`gate.require()`, `resume()`, `verifyWebhook()`) lands in task 1.10.
-import { SHARED_PACKAGE } from "@sentinel/shared";
-
 export const SDK_PACKAGE = "@sentinel/sdk" as const;
-export const SDK_SHARED_DEP = SHARED_PACKAGE;
+
+export { createGate } from "./client.js";
+export type { Gate, GateOptions, GateContext, FetchLike } from "./client.js";
+export type { RequireOptions } from "./require.js";
+export { verifyWebhook } from "./verify-webhook.js";
+export type { WebhookHeaders } from "./verify-webhook.js";
+export {
+  GateError,
+  GateApiError,
+  ApprovalRejectedError,
+  ApprovalExpiredError,
+  ApprovalPendingError,
+  WebhookVerificationError,
+} from "./errors.js";
+
+export {
+  WEBHOOK_SIGNATURE_HEADER,
+  WEBHOOK_TIMESTAMP_HEADER,
+  WEBHOOK_ID_HEADER,
+  verifySignature,
+} from "@sentinel/shared";
+export type {
+  ApprovalRequestInput,
+  ApprovalRequestView,
+  ApprovalStatus,
+  Verdict,
+  WebhookEvent,
+  WebhookEventType,
+} from "@sentinel/shared";
