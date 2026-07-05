@@ -7,6 +7,7 @@ export * from "./schemas/json.js";
 export * from "./schemas/enums.js";
 export * from "./schemas/approval.js";
 export * from "./schemas/policy.js";
+export * from "./schemas/sanitize.js";
 export * from "./schemas/audit.js";
 export * from "./schemas/webhook.js";
 export * from "./webhook-signature.js";
