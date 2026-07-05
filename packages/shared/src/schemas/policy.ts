@@ -3,15 +3,7 @@ import { z } from "zod";
 import { ApproverChannel, ConditionOp, PolicyVerdict } from "./enums.js";
 import { JsonValue } from "./json.js";
 
-/**
- * Declarative policy definition (PROJECT.md §5). The policy engine (task 1.3) evaluates
- * `rules` in order against the request; the first matching rule's `then` verdict wins.
- * Default is fail-closed (`require_approval`/`deny`) when nothing matches.
- */
-
-/** A single condition over a field of the request payload/context. */
 export const PolicyCondition = z.object({
-  /** Dot-path into the request, e.g. "payload.amount" or "action". */
   field: z.string().min(1),
   op: ConditionOp,
   value: JsonValue,
@@ -19,7 +11,6 @@ export const PolicyCondition = z.object({
 export type PolicyCondition = z.infer<typeof PolicyCondition>;
 
 export const PolicyRule = z.object({
-  /** All conditions must hold (AND). Empty = always matches. */
   when: z.array(PolicyCondition).default([]),
   then: PolicyVerdict,
 });
@@ -33,7 +24,6 @@ export type PolicyMatch = z.infer<typeof PolicyMatch>;
 
 export const EscalationStep = z.object({
   channel: ApproverChannel,
-  /** User ids or team ids to notify at this step. */
   targets: z.array(z.string()).default([]),
   timeoutSeconds: z.number().int().positive(),
 });
@@ -45,7 +35,6 @@ export const PolicyApprovers = z.object({
   teams: z.array(z.string()).default([]),
   escalation: z.array(EscalationStep).default([]),
   timeoutSeconds: z.number().int().positive(),
-  /** Fail-closed default: on timeout, deny unless a policy opts into escalate. */
   onTimeout: z.enum(["deny", "escalate"]).default("deny"),
 });
 export type PolicyApprovers = z.infer<typeof PolicyApprovers>;
@@ -56,3 +45,29 @@ export const PolicyDefinition = z.object({
   approvers: PolicyApprovers,
 });
 export type PolicyDefinition = z.infer<typeof PolicyDefinition>;
+
+export interface PolicyInput {
+  readonly action: string;
+  readonly agent?: string;
+  readonly payload: JsonValue;
+  readonly context?: JsonValue;
+}
+
+export interface PolicyConditionTrace {
+  readonly field: string;
+  readonly op: ConditionOp;
+  readonly passed: boolean;
+}
+
+export interface PolicyRuleTrace {
+  readonly ruleIndex: number;
+  readonly matched: boolean;
+  readonly conditions: readonly PolicyConditionTrace[];
+}
+
+export interface PolicyResult {
+  readonly verdict: PolicyVerdict;
+  readonly matchedRuleIndex: number;
+  readonly applied: boolean;
+  readonly trace: readonly PolicyRuleTrace[];
+}
