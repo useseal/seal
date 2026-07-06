@@ -60,6 +60,7 @@ export const apiKeyScopeValues = [
   "audit:read",
   "webhooks:write",
   "webhooks:read",
+  "billing:manage",
 ] as const;
 export const ApiKeyScope = z.enum(apiKeyScopeValues);
 export type ApiKeyScope = z.infer<typeof ApiKeyScope>;
