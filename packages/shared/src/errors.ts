@@ -8,6 +8,7 @@ export type DomainErrorKind =
   | "validation"
   | "conflict"
   | "rate_limited"
+  | "payment_required"
   | "unauthorized"
   | "internal";
 
@@ -36,6 +37,8 @@ export const conflict = (message = "Conflict", details?: unknown): DomainError =
   domainError("conflict", message, details);
 export const rateLimited = (message = "Rate limited", details?: unknown): DomainError =>
   domainError("rate_limited", message, details);
+export const paymentRequired = (message = "Payment required", details?: unknown): DomainError =>
+  domainError("payment_required", message, details);
 export const unauthorized = (message = "Unauthorized", details?: unknown): DomainError =>
   domainError("unauthorized", message, details);
 export const internalError = (message = "Internal error", details?: unknown): DomainError =>
@@ -48,6 +51,7 @@ export const HTTP_STATUS_BY_KIND: Record<DomainErrorKind, number> = {
   validation: 422,
   conflict: 409,
   rate_limited: 429,
+  payment_required: 402,
   unauthorized: 401,
   internal: 500,
 };
