@@ -5,6 +5,7 @@ export * from "./errors.js";
 export * from "./canonicalize.js";
 export * from "./schemas/json.js";
 export * from "./schemas/enums.js";
+export * from "./schemas/plans.js";
 export * from "./schemas/approval.js";
 export * from "./schemas/policy.js";
 export * from "./schemas/sanitize.js";
