@@ -9,6 +9,7 @@
   "include": [
     "packages/*/src/**/*.ts",
     "apps/*/src/**/*.ts",
+    "apps/*/test/**/*.ts",
     "packages/*/*.config.ts",
     "apps/*/*.config.ts"
   ]
