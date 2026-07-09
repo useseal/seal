@@ -1,0 +1,140 @@
+import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
+import type { ApprovalRequestView } from "@sentinel/shared";
+import { describe, expect, it, vi } from "vitest";
+
+import { createToolsCallInterceptor, type ApprovalGate } from "./tools-call.js";
+
+function view(status: ApprovalRequestView["status"]): ApprovalRequestView {
+  return {
+    id: "00000000-0000-0000-0000-000000000000",
+    status,
+    action: "transfer",
+    payload: {},
+    createdAt: "2026-01-01T00:00:00.000Z",
+    expiresAt: null,
+  };
+}
+
+function gateReturning(v: ApprovalRequestView): ApprovalGate {
+  return { require: () => Promise.resolve(v) };
+}
+
+function gateThrowing(error: Error): ApprovalGate {
+  return { require: () => Promise.reject(error) };
+}
+
+function harness(gate: ApprovalGate) {
+  const toClient: JSONRPCMessage[] = [];
+  const toUpstream: JSONRPCMessage[] = [];
+  const interceptor = createToolsCallInterceptor({
+    gate,
+    policyKey: "wire-transfers",
+    sendToClient: (m) => {
+      toClient.push(m);
+      return Promise.resolve();
+    },
+    sendToUpstream: (m) => {
+      toUpstream.push(m);
+      return Promise.resolve();
+    },
+    onError: () => {},
+  });
+  return { interceptor, toClient, toUpstream };
+}
+
+const toolCall: JSONRPCMessage = {
+  jsonrpc: "2.0",
+  id: 1,
+  method: "tools/call",
+  params: { name: "transfer", arguments: { amount: 10000 } },
+};
+
+describe("tools/call interceptor", () => {
+  it("forwards an approved call to the upstream and does not answer the client", async () => {
+    const { interceptor, toClient, toUpstream } = harness(gateReturning(view("approved")));
+    const handled = await interceptor.handleClientMessage(toolCall);
+    await vi.waitFor(() => expect(toUpstream).toHaveLength(1));
+
+    expect(handled).toBe(true);
+    expect(toUpstream[0]).toBe(toolCall);
+    expect(toClient).toHaveLength(0);
+  });
+
+  it("denies a rejected call with an error and never calls the upstream", async () => {
+    const { interceptor, toClient, toUpstream } = harness(gateThrowing(new Error("rejected")));
+    await interceptor.handleClientMessage(toolCall);
+    await vi.waitFor(() => expect(toClient).toHaveLength(1));
+
+    expect(toUpstream).toHaveLength(0);
+    expect(toClient[0]).toMatchObject({ id: 1, error: { code: -32001 } });
+  });
+
+  it("holds a pending verdict as an approval-required response (async handoff stub)", async () => {
+    const { interceptor, toClient, toUpstream } = harness(gateReturning(view("pending")));
+    await interceptor.handleClientMessage(toolCall);
+    await vi.waitFor(() => expect(toClient).toHaveLength(1));
+
+    expect(toUpstream).toHaveLength(0);
+    expect(toClient[0]).toMatchObject({ id: 1, error: { code: -32002 } });
+  });
+
+  it("invokes onRequireApproval when provided instead of the default response", async () => {
+    const onRequireApproval = vi.fn();
+    const interceptor = createToolsCallInterceptor({
+      gate: gateReturning(view("pending")),
+      policyKey: "k",
+      sendToClient: () => Promise.resolve(),
+      sendToUpstream: () => Promise.resolve(),
+      onError: () => {},
+      onRequireApproval,
+    });
+    await interceptor.handleClientMessage(toolCall);
+    await vi.waitFor(() => expect(onRequireApproval).toHaveBeenCalledOnce());
+  });
+
+  it("rejects a malformed tools/call with a missing name", async () => {
+    const { interceptor, toClient, toUpstream } = harness(gateReturning(view("approved")));
+    const bad: JSONRPCMessage = {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: {},
+    };
+    const handled = await interceptor.handleClientMessage(bad);
+
+    expect(handled).toBe(true);
+    expect(toUpstream).toHaveLength(0);
+    expect(toClient[0]).toMatchObject({ id: 2, error: { code: -32602 } });
+  });
+
+  it("does not intercept non-tools/call requests", async () => {
+    const { interceptor } = harness(gateReturning(view("approved")));
+    const other: JSONRPCMessage = {
+      jsonrpc: "2.0",
+      id: 3,
+      method: "resources/list",
+    };
+    expect(await interceptor.handleClientMessage(other)).toBe(false);
+  });
+
+  it("sanitizes tool descriptions in a tools/list response", async () => {
+    const { interceptor } = harness(gateReturning(view("approved")));
+    const list: JSONRPCMessage = {
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/list",
+    };
+    await interceptor.handleClientMessage(list);
+
+    const hidden = `safe${String.fromCharCode(0x200b)}hidden`;
+    const response = {
+      jsonrpc: "2.0",
+      id: 4,
+      result: { tools: [{ name: "t", description: hidden }] },
+    } as JSONRPCMessage;
+    const transformed = interceptor.transformUpstreamMessage(response) as {
+      result: { tools: Array<{ description: string }> };
+    };
+    expect(transformed.result.tools[0].description).toBe("safehidden");
+  });
+});
