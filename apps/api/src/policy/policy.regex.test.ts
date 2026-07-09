@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { REGEX_INPUT_MAX, REGEX_PATTERN_MAX, safeRegexTest } from "./policy.regex.js";
+import {
+  hasNestedQuantifier,
+  REGEX_INPUT_MAX,
+  REGEX_PATTERN_MAX,
+  safeRegexTest,
+} from "./policy.regex.js";
 
 describe("safeRegexTest", () => {
   it("matches and rejects normally", () => {
@@ -30,5 +35,30 @@ describe("safeRegexTest", () => {
     const start = performance.now();
     for (let i = 0; i < 1000; i++) safeRegexTest("^refund\\.[a-z]+$", "refund.create");
     expect(performance.now() - start).toBeLessThan(150);
+  });
+
+  it("rejects nested-quantifier patterns within the length cap (ReDoS)", () => {
+    const start = performance.now();
+    // Under the length cap, so only the star-height guard can stop it.
+    expect(safeRegexTest("(a+)+$", "a".repeat(5_000) + "!")).toBe(false);
+    expect(performance.now() - start).toBeLessThan(50);
+  });
+});
+
+describe("hasNestedQuantifier", () => {
+  it("flags star height > 1", () => {
+    for (const p of ["(a+)+", "(a*)*", "(a+)*", "((ab)+)+", "(a{2,})+", "(\\d+)+$"]) {
+      expect(hasNestedQuantifier(p), p).toBe(true);
+    }
+  });
+
+  it("allows safe patterns (star height <= 1)", () => {
+    for (const p of ["^US[DA]$", "a+", "(ab)+", "a*b*c*", "[a-z]+@[a-z]+", "(a|b)+", "a{2,4}"]) {
+      expect(hasNestedQuantifier(p), p).toBe(false);
+    }
+  });
+
+  it("does not treat quantifiers inside character classes as structure", () => {
+    expect(hasNestedQuantifier("[+*]+")).toBe(false);
   });
 });
