@@ -1,0 +1,131 @@
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { SentinelProxyConfig, type SentinelProxyConfig as Config } from "@sentinel/shared";
+import { describe, expect, it } from "vitest";
+
+import { findConfigPath, loadProxyConfig, resolveRun } from "./load.js";
+
+function parse(raw: unknown): Config {
+  const p = SentinelProxyConfig.safeParse(raw);
+  if (!p.success) throw new Error("fixture invalid");
+  return p.data;
+}
+
+const stdioConfig = (): Config =>
+  parse({
+    sentinel: { apiUrl: "https://api.example.com", apiKeyEnv: "SENTINEL_KEY" },
+    upstreams: [{ name: "git", transport: "stdio", command: "git-mcp", policyKey: "default" }],
+  });
+
+describe("resolveRun", () => {
+  it("resolves a single stdio upstream with the api key from env", () => {
+    const res = resolveRun(stdioConfig(), undefined, { SENTINEL_KEY: "sk_live" });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.value.spec.transport).toBe("stdio");
+    expect(res.value.policy.policyKey).toBe("default");
+    expect(res.value.upstreamName).toBe("git");
+  });
+
+  it("fails closed when the api key env var is missing", () => {
+    const res = resolveRun(stdioConfig(), undefined, {});
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.error.kind).toBe("validation");
+  });
+
+  it("fails closed when a passthrough env var is missing", () => {
+    const config = parse({
+      sentinel: { apiUrl: "https://api.example.com", apiKeyEnv: "SENTINEL_KEY" },
+      upstreams: [
+        {
+          name: "git",
+          transport: "stdio",
+          command: "git-mcp",
+          policyKey: "default",
+          envPassthrough: ["GITHUB_TOKEN"],
+        },
+      ],
+    });
+    const res = resolveRun(config, undefined, { SENTINEL_KEY: "sk_live" });
+    expect(res.ok).toBe(false);
+  });
+
+  it("forwards passthrough env when present", () => {
+    const config = parse({
+      sentinel: { apiUrl: "https://api.example.com", apiKeyEnv: "SENTINEL_KEY" },
+      upstreams: [
+        {
+          name: "git",
+          transport: "stdio",
+          command: "git-mcp",
+          policyKey: "default",
+          envPassthrough: ["GITHUB_TOKEN"],
+        },
+      ],
+    });
+    const res = resolveRun(config, undefined, { SENTINEL_KEY: "sk", GITHUB_TOKEN: "ght" });
+    expect(res.ok).toBe(true);
+    if (!res.ok || res.value.spec.transport !== "stdio") return;
+    expect(res.value.spec.env).toEqual({ GITHUB_TOKEN: "ght" });
+  });
+
+  it("fails closed for http upstream auth env missing", () => {
+    const config = parse({
+      sentinel: { apiUrl: "https://api.example.com", apiKeyEnv: "SENTINEL_KEY" },
+      upstreams: [
+        {
+          name: "api",
+          transport: "http",
+          url: "https://upstream.example.com/mcp",
+          policyKey: "default",
+          auth: { header: "authorization", valueEnv: "UPSTREAM_TOKEN" },
+        },
+      ],
+    });
+    const res = resolveRun(config, undefined, { SENTINEL_KEY: "sk" });
+    expect(res.ok).toBe(false);
+  });
+
+  it("requires an explicit name when multiple upstreams exist", () => {
+    const config = parse({
+      sentinel: { apiUrl: "https://api.example.com", apiKeyEnv: "SENTINEL_KEY" },
+      upstreams: [
+        { name: "a", transport: "stdio", command: "a", policyKey: "p" },
+        { name: "b", transport: "stdio", command: "b", policyKey: "p" },
+      ],
+    });
+    expect(resolveRun(config, undefined, { SENTINEL_KEY: "sk" }).ok).toBe(false);
+    expect(resolveRun(config, "b", { SENTINEL_KEY: "sk" }).ok).toBe(true);
+    expect(resolveRun(config, "missing", { SENTINEL_KEY: "sk" }).ok).toBe(false);
+  });
+});
+
+describe("loadProxyConfig", () => {
+  it("loads and validates a json config", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "sentinel-cfg-"));
+    const path = join(dir, "sentinel.config.json");
+    await writeFile(
+      path,
+      JSON.stringify({
+        sentinel: { apiUrl: "https://api.example.com" },
+        upstreams: [{ name: "git", transport: "stdio", command: "git-mcp", policyKey: "default" }],
+      }),
+    );
+    const res = await loadProxyConfig(path);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.value.sentinel.apiKeyEnv).toBe("SENTINEL_API_KEY");
+    expect(await findConfigPath(dir)).toBe(path);
+  });
+
+  it("fails closed on a malformed json config", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "sentinel-cfg-"));
+    const path = join(dir, "sentinel.config.json");
+    await writeFile(path, JSON.stringify({ upstreams: [] }));
+    const res = await loadProxyConfig(path);
+    expect(res.ok).toBe(false);
+  });
+});

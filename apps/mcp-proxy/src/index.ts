@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 
 import { createGate } from "@sentinel/sdk";
 
+import { findConfigPath, loadAndResolve, type ResolvedRun } from "./config/load.js";
 import { createHttpProxy } from "./server/http.js";
 import { runStdioProxy, type ProxyPolicy } from "./server/stdio.js";
 import type { UpstreamSpec } from "./transports/upstream.js";
@@ -20,6 +21,14 @@ export {
 } from "./interceptor/tools-call.js";
 export { DEFAULT_ASYNC_MODE, pendingResult, type AsyncMode } from "./approval/async.js";
 export { applyDecision } from "./approval/resume.js";
+export { defineConfig } from "./config/define.js";
+export {
+  findConfigPath,
+  loadProxyConfig,
+  resolveRun,
+  loadAndResolve,
+  type ResolvedRun,
+} from "./config/load.js";
 
 function asyncModeFromEnv(): "hold" | "pending" | undefined {
   const mode = process.env.SENTINEL_ASYNC_MODE;
@@ -41,8 +50,10 @@ function policyFromEnv(): ProxyPolicy | undefined {
 }
 
 interface CliArgs {
-  spec: UpstreamSpec;
+  spec: UpstreamSpec | undefined;
   port: number | undefined;
+  configPath: string | undefined;
+  upstreamName: string | undefined;
 }
 
 function parseArgs(argv: readonly string[]): CliArgs {
@@ -50,6 +61,8 @@ function parseArgs(argv: readonly string[]): CliArgs {
   const args: string[] = [];
   let url: string | undefined;
   let port: number | undefined;
+  let configPath: string | undefined;
+  let upstreamName: string | undefined;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -62,17 +75,20 @@ function parseArgs(argv: readonly string[]): CliArgs {
     if (arg === "--upstream-command") command = next();
     else if (arg === "--upstream-arg") args.push(next());
     else if (arg === "--upstream-url") url = next();
+    else if (arg === "--config") configPath = next();
+    else if (arg === "--upstream") upstreamName = next();
     else if (arg === "--port") {
       port = Number.parseInt(next(), 10);
       if (Number.isNaN(port)) throw new Error("--port must be a number");
     } else throw new Error(`Unknown argument: ${arg}`);
   }
 
-  if (url) return { spec: { transport: "http", url }, port };
-  if (command) return { spec: { transport: "stdio", command, args }, port };
-  throw new Error(
-    "Provide --upstream-url <url> or --upstream-command <cmd> [--upstream-arg <a> ...]",
-  );
+  const spec: UpstreamSpec | undefined = url
+    ? { transport: "http", url }
+    : command
+      ? { transport: "stdio", command, args }
+      : undefined;
+  return { spec, port, configPath, upstreamName };
 }
 
 function describe(spec: UpstreamSpec): string {
@@ -81,12 +97,13 @@ function describe(spec: UpstreamSpec): string {
     : `${spec.command} ${(spec.args ?? []).join(" ")}`.trim();
 }
 
-async function main(argv: readonly string[]): Promise<void> {
-  const { spec, port } = parseArgs(argv);
-  const onError = (error: Error): void => console.error(`[${MCP_PROXY_PACKAGE}]`, error.message);
-  const policy = policyFromEnv();
+async function run(
+  spec: UpstreamSpec,
+  port: number | undefined,
+  policy: ProxyPolicy | undefined,
+  onError: (error: Error) => void,
+): Promise<void> {
   const mode = policy ? `gating tools/call via ${policy.policyKey}` : "relay only (no policy)";
-
   if (port !== undefined) {
     createHttpProxy({ spec, port, policy, onError });
     console.error(
@@ -96,6 +113,28 @@ async function main(argv: readonly string[]): Promise<void> {
   }
   await runStdioProxy(spec, { policy, onError });
   console.error(`[${MCP_PROXY_PACKAGE}] stdio proxy, ${mode}, for ${describe(spec)}`);
+}
+
+async function main(argv: readonly string[]): Promise<void> {
+  const cli = parseArgs(argv);
+  const onError = (error: Error): void => console.error(`[${MCP_PROXY_PACKAGE}]`, error.message);
+
+  const configPath = cli.configPath ?? (await findConfigPath(process.cwd()));
+  if (configPath) {
+    const resolved = await loadAndResolve(configPath, cli.upstreamName);
+    if (!resolved.ok) throw new Error(resolved.error.message);
+    const { spec, policy, port, upstreamName }: ResolvedRun = resolved.value;
+    console.error(`[${MCP_PROXY_PACKAGE}] config ${configPath}, upstream ${upstreamName}`);
+    await run(spec, cli.port ?? port, policy, onError);
+    return;
+  }
+
+  if (!cli.spec) {
+    throw new Error(
+      "Provide a sentinel.config.* file, or --upstream-url <url> / --upstream-command <cmd>",
+    );
+  }
+  await run(cli.spec, cli.port, policyFromEnv(), onError);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
