@@ -127,9 +127,11 @@ The flags above are the legacy fallback; prefer `sentinel.config.ts` (above) for
 
 ## Known refinements (tracked for 3.2+)
 
-- Streamable HTTP server→client requests currently route to the standalone SSE stream; associating
-  them with the originating request's stream (`relatedRequestId`) is a follow-up validated against a
-  real HTTP client.
+- Inline approval elicitation is validated end-to-end over Streamable HTTP against a real MCP client:
+  the gate's `elicitation/create` is associated with the in-flight `tools/call` via `relatedRequestId`
+  so it streams on that request's SSE. Relaying an _upstream-initiated_ server→client request
+  (an upstream that elicits/samples on its own) over HTTP still lacks that association and is a
+  follow-up; it works today over stdio and is proven transport-agnostically via InMemory.
 - No credential passthrough to upstreams (PROJECT.md §7) is enforced by construction; upstream auth
   is configured server-side via `envPassthrough` / `auth.valueEnv`.
 

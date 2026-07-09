@@ -21,6 +21,14 @@ export interface HttpProxyOptions {
 export function createHttpProxy(options: HttpProxyOptions): Server {
   const transports = new Map<string, StreamableHTTPServerTransport>();
 
+  // The Host header carries the port, so allowedHosts must include it or every
+  // request is rejected. Loopback bind + these hosts block DNS rebinding.
+  const allowedHosts = [
+    `127.0.0.1:${options.port}`,
+    `localhost:${options.port}`,
+    `[::1]:${options.port}`,
+  ];
+
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const sessionId = req.headers[SESSION_HEADER];
     const existing = typeof sessionId === "string" ? transports.get(sessionId) : undefined;
@@ -32,7 +40,7 @@ export function createHttpProxy(options: HttpProxyOptions): Server {
     const transport: StreamableHTTPServerTransport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => randomUUID(),
       enableDnsRebindingProtection: true,
-      allowedHosts: ["127.0.0.1", "localhost"],
+      allowedHosts,
       onsessioninitialized: (id) => {
         transports.set(id, transport);
       },

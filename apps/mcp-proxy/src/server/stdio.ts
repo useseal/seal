@@ -31,7 +31,8 @@ export function buildInterceptor(
     gate: policy.gate,
     policyKey: policy.policyKey,
     ...(policy.asyncMode !== undefined ? { asyncMode: policy.asyncMode } : {}),
-    sendToClient: (message) => clientFacing.send(message),
+    sendToClient: (message, relatedRequestId) =>
+      clientFacing.send(message, relatedRequestId !== undefined ? { relatedRequestId } : undefined),
     sendToUpstream: (message) => upstream.send(message),
     onError,
   });
