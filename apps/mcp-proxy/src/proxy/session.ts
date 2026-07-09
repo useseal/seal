@@ -32,11 +32,15 @@ export class ProxySession {
     const fail = (error: Error) => this.handleError(error);
     const interceptor = this.interceptor;
     if (interceptor) {
+      // Serialize client→upstream handling so non-intercepted messages keep arrival order
+      // (handleClientMessage resolves immediately for a gated tools/call — the approval
+      // itself runs detached — so the queue is not blocked by a pending decision).
+      let queue: Promise<void> = Promise.resolve();
       this.clientFacing.onmessage = (message) => {
-        interceptor
-          .handleClientMessage(message)
-          .then((handled) => {
-            if (!handled) this.upstream.send(message).catch(fail);
+        queue = queue
+          .then(async () => {
+            const handled = await interceptor.handleClientMessage(message);
+            if (!handled) await this.upstream.send(message);
           })
           .catch(fail);
       };

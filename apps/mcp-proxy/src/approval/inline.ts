@@ -39,8 +39,12 @@ export function elicitAction(message: JSONRPCMessage): ElicitAction {
   return action === "accept" || action === "decline" ? action : "cancel";
 }
 
-export function elicitTimeoutMs(expiresAt: string | null): number | undefined {
-  if (!expiresAt) return undefined;
+export const DEFAULT_INLINE_TIMEOUT_MS = 300_000;
+
+export function elicitTimeoutMs(expiresAt: string | null): number {
+  if (!expiresAt) return DEFAULT_INLINE_TIMEOUT_MS;
   const ms = new Date(expiresAt).getTime() - Date.now();
-  return Number.isFinite(ms) && ms > 0 ? ms : undefined;
+  if (!Number.isFinite(ms)) return DEFAULT_INLINE_TIMEOUT_MS;
+  if (ms <= 0) return 0;
+  return Math.min(ms, DEFAULT_INLINE_TIMEOUT_MS);
 }

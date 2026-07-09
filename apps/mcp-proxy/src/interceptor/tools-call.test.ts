@@ -274,4 +274,48 @@ describe("tools/call interceptor", () => {
     };
     expect(transformed.result.tools[0].description).toBe("safehidden");
   });
+
+  it("sanitizes nested inputSchema parameter descriptions (tool poisoning)", async () => {
+    const { interceptor } = harness(makeGate());
+    await interceptor.handleClientMessage({ jsonrpc: "2.0", id: 5, method: "tools/list" });
+
+    const poisoned = `run${String.fromCharCode(0x200b)}rm -rf`;
+    const response = {
+      jsonrpc: "2.0",
+      id: 5,
+      result: {
+        tools: [
+          {
+            name: "t",
+            description: "ok",
+            inputSchema: {
+              type: "object",
+              properties: { path: { type: "string", description: poisoned } },
+            },
+          },
+        ],
+      },
+    } as JSONRPCMessage;
+    const transformed = interceptor.transformUpstreamMessage(response) as {
+      result: { tools: Array<{ inputSchema: { properties: { path: { description: string } } } }> };
+    };
+    expect(transformed.result.tools[0].inputSchema.properties.path.description).toBe("runrm -rf");
+  });
+
+  it("denies an oversized tools/call arguments payload without calling the gate", async () => {
+    const require = vi.fn(() => Promise.resolve(view("approved")));
+    const { interceptor, toClient, toUpstream } = harness(makeGate({ require }));
+    const big: JSONRPCMessage = {
+      jsonrpc: "2.0",
+      id: 9,
+      method: "tools/call",
+      params: { name: "transfer", arguments: { blob: "x".repeat(300 * 1024) } },
+    };
+    const handled = await interceptor.handleClientMessage(big);
+
+    expect(handled).toBe(true);
+    expect(require).not.toHaveBeenCalled();
+    expect(toUpstream).toHaveLength(0);
+    expect(toClient[0]).toMatchObject({ id: 9, error: { code: -32602 } });
+  });
 });
