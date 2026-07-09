@@ -31,7 +31,7 @@ export interface ToolsCallInterceptorOptions {
   gate: ApprovalGate;
   policyKey: string;
   asyncMode?: AsyncMode;
-  sendToClient: (message: JSONRPCMessage) => Promise<void>;
+  sendToClient: (message: JSONRPCMessage, relatedRequestId?: RequestId) => Promise<void>;
   sendToUpstream: (message: JSONRPCMessage) => Promise<void>;
   onError: (error: Error) => void;
 }
@@ -84,7 +84,10 @@ export function createToolsCallInterceptor(options: ToolsCallInterceptorOptions)
     await options.sendToUpstream(applyDecision(message, view));
   };
 
-  const elicit = (view: ApprovalRequestView): Promise<ElicitAction> => {
+  const elicit = (
+    view: ApprovalRequestView,
+    relatedRequestId: RequestId,
+  ): Promise<ElicitAction> => {
     const elicitId = `sentinel-elicit-${randomUUID()}`;
     return new Promise<ElicitAction>((resolve, reject) => {
       const timeoutMs = elicitTimeoutMs(view.expiresAt);
@@ -101,11 +104,15 @@ export function createToolsCallInterceptor(options: ToolsCallInterceptorOptions)
         pendingElicitations.delete(elicitId);
         resolve(elicitAction(response));
       });
-      options.sendToClient(elicitationCreate(elicitId, view)).catch((error: unknown) => {
-        clearTimeout(timer);
-        pendingElicitations.delete(elicitId);
-        reject(error instanceof Error ? error : new Error(String(error)));
-      });
+      // Associate with the in-flight tools/call so a Streamable HTTP transport streams
+      // this server→client request on that request's SSE, not the standalone stream.
+      options
+        .sendToClient(elicitationCreate(elicitId, view), relatedRequestId)
+        .catch((error: unknown) => {
+          clearTimeout(timer);
+          pendingElicitations.delete(elicitId);
+          reject(error instanceof Error ? error : new Error(String(error)));
+        });
     });
   };
 
@@ -116,7 +123,7 @@ export function createToolsCallInterceptor(options: ToolsCallInterceptorOptions)
   ): Promise<void> => {
     let action: ElicitAction;
     try {
-      action = await elicit(created);
+      action = await elicit(created, id);
     } catch {
       respondError(id, DENY_CODE, "Approval elicitation failed");
       return;
