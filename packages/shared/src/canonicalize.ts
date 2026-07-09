@@ -10,11 +10,14 @@
  * are dropped from objects and become `null` inside arrays. Non-finite numbers are
  * rejected because they are not representable and would silently corrupt a hash.
  */
+const MAX_DEPTH = 100;
+
 export function canonicalize(value: unknown): string {
-  return build(value);
+  return build(value, 0);
 }
 
-function build(value: unknown): string {
+function build(value: unknown, depth: number): string {
+  if (depth > MAX_DEPTH) throw new Error("canonicalize: value nested too deeply");
   if (value === null) return "null";
 
   const type = typeof value;
@@ -38,7 +41,7 @@ function build(value: unknown): string {
     const items = value.map((item) => {
       const t = typeof item;
       if (item === undefined || t === "function" || t === "symbol") return "null";
-      return build(item);
+      return build(item, depth + 1);
     });
     return `[${items.join(",")}]`;
   }
@@ -47,7 +50,7 @@ function build(value: unknown): string {
     // Support objects exposing a JSON representation (e.g. Date).
     const maybeToJSON = value as { toJSON?: () => unknown };
     if (typeof maybeToJSON.toJSON === "function") {
-      return build(maybeToJSON.toJSON());
+      return build(maybeToJSON.toJSON(), depth + 1);
     }
 
     const record = value as Record<string, unknown>;
@@ -57,7 +60,7 @@ function build(value: unknown): string {
       const v = record[key];
       const t = typeof v;
       if (v === undefined || t === "function" || t === "symbol") continue;
-      entries.push(`${JSON.stringify(key)}:${build(v)}`);
+      entries.push(`${JSON.stringify(key)}:${build(v, depth + 1)}`);
     }
     return `{${entries.join(",")}}`;
   }

@@ -31,6 +31,8 @@ export function createHttpProxy(options: HttpProxyOptions): Server {
 
     const transport: StreamableHTTPServerTransport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => randomUUID(),
+      enableDnsRebindingProtection: true,
+      allowedHosts: ["127.0.0.1", "localhost"],
       onsessioninitialized: (id) => {
         transports.set(id, transport);
       },
@@ -61,6 +63,6 @@ export function createHttpProxy(options: HttpProxyOptions): Server {
     });
   });
 
-  server.listen(options.port);
+  server.listen(options.port, "127.0.0.1");
   return server;
 }
