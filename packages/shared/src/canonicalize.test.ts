@@ -38,4 +38,10 @@ describe("canonicalize", () => {
   it("rejects bigint", () => {
     expect(() => canonicalize(10n)).toThrow();
   });
+
+  it("rejects excessively deep nesting instead of overflowing the stack", () => {
+    let deep: unknown = 1;
+    for (let i = 0; i < 500; i += 1) deep = { a: deep };
+    expect(() => canonicalize(deep)).toThrow(/too deep/);
+  });
 });
