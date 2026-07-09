@@ -11,4 +11,5 @@ export * from "./schemas/policy.js";
 export * from "./schemas/sanitize.js";
 export * from "./schemas/audit.js";
 export * from "./schemas/webhook.js";
+export * from "./schemas/proxy-config.js";
 export * from "./webhook-signature.js";

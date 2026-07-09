@@ -5,8 +5,8 @@ MCP server: it relays every method untouched — including the server→client r
 (`elicitation/create`, `sampling/createMessage`) that single-direction gateways drop — so
 later phases can gate `tools/call` on the approval engine without changing the agent's code.
 
-**Phase 3.4 (this package): relay + `tools/call` gating + async fallback + inline elicitation
-approval.** Declarative config and per-tool policy mapping land in 3.5 (see `tasks/phase-3-mcp/`).
+**Phase 3.5 (this package): relay + `tools/call` gating + async fallback + inline elicitation
+approval + declarative `sentinel.config.ts`.**
 
 ## What works today
 
@@ -55,7 +55,60 @@ Inline elicitation approval submits decisions to `POST /v1/approvals/:id/decisio
 the `approvals:decide` scope. Grant it only on keys used by a proxy that approves in-session; a
 create-only key (`approvals:write`) still works for the async fallback paths.
 
-Per-tool policy mapping and file-based configuration arrive in 3.5.
+## Declarative config (`sentinel.config.ts`)
+
+Instead of the env/flag wiring, declare upstreams and their policy bindings in a typed config
+file at the working directory. `.ts`, `.mjs`, `.js`, `.cjs`, and `.json` are all supported.
+
+```ts
+import { defineConfig } from "@sentinel/mcp-proxy";
+
+export default defineConfig({
+  sentinel: {
+    apiUrl: "https://api.example.com",
+    apiKeyEnv: "SENTINEL_API_KEY", // env var holding the key — never the key itself
+  },
+  asyncMode: "hold", // hold (default) | pending
+  upstreams: [
+    {
+      name: "github",
+      transport: "stdio",
+      command: "npx",
+      args: ["-y", "@modelcontextprotocol/server-github"],
+      envPassthrough: ["GITHUB_TOKEN"], // forwarded from the proxy's own env, server-side
+      policyKey: "destructive-repo-ops",
+    },
+    {
+      name: "payments",
+      transport: "http",
+      url: "https://payments.example.com/mcp",
+      auth: { header: "authorization", valueEnv: "PAYMENTS_TOKEN" }, // resolved server-side
+      policyKey: "high-value-payments",
+    },
+  ],
+});
+```
+
+Run it (one process fronts one upstream; pick by name when the config declares several):
+
+```sh
+sentinel-mcp-proxy                       # auto-discovers ./sentinel.config.* ; single upstream
+sentinel-mcp-proxy --upstream github     # select an upstream by name
+sentinel-mcp-proxy --config ./ci.config.ts --upstream payments --port 9000
+```
+
+**Precedence** (deterministic): an explicit `--config <path>` wins; otherwise a `sentinel.config.*`
+discovered in the working directory is used; otherwise the proxy falls back to the legacy
+`SENTINEL_*` env + `--upstream-*` flags. When a config file is used, the env/flag path is ignored
+(except `--port`, which overrides the config `port`). A malformed config **fails to boot** with a
+specific error — it never starts in a permissive state.
+
+**Server-side upstream auth** (§7 confused-deputy): upstream credentials are named by env var
+(`envPassthrough`, `auth.valueEnv`) and resolved from the proxy's own environment at startup —
+never sourced from the calling agent. A missing referenced env var fails startup.
+
+**Cloud (dashboard):** operators can register the same upstream + policy binding in the dashboard
+(`Settings → MCP`, admin-gated, org-scoped) — the same config shape, persisted server-side.
 
 ## Usage
 
@@ -70,7 +123,7 @@ sentinel-mcp-proxy --upstream-url http://localhost:8080/mcp
 sentinel-mcp-proxy --port 9000 --upstream-url http://localhost:8080/mcp
 ```
 
-CLI flags are minimal by design; declarative configuration (`sentinel.config.ts`) arrives in 3.5.
+The flags above are the legacy fallback; prefer `sentinel.config.ts` (above) for real deployments.
 
 ## Known refinements (tracked for 3.2+)
 
@@ -78,7 +131,7 @@ CLI flags are minimal by design; declarative configuration (`sentinel.config.ts`
   them with the originating request's stream (`relatedRequestId`) is a follow-up validated against a
   real HTTP client.
 - No credential passthrough to upstreams (PROJECT.md §7) is enforced by construction; upstream auth
-  is configured server-side in 3.5.
+  is configured server-side via `envPassthrough` / `auth.valueEnv`.
 
 ## Scripts
 

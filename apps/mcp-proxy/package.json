@@ -15,7 +15,8 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@sentinel/sdk": "workspace:*",
-    "@sentinel/shared": "workspace:*"
+    "@sentinel/shared": "workspace:*",
+    "jiti": "^2.4.2"
   },
   "devDependencies": {
     "tsup": "^8.3.5"

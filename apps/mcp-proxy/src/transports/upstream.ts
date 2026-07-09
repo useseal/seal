@@ -10,7 +10,7 @@ export type UpstreamSpec =
       env?: Record<string, string>;
       cwd?: string;
     }
-  | { transport: "http"; url: string };
+  | { transport: "http"; url: string; headers?: Record<string, string> };
 
 export function createUpstreamTransport(spec: UpstreamSpec): Transport {
   if (spec.transport === "stdio") {
@@ -21,5 +21,6 @@ export function createUpstreamTransport(spec: UpstreamSpec): Transport {
       ...(spec.cwd ? { cwd: spec.cwd } : {}),
     });
   }
-  return new StreamableHTTPClientTransport(new URL(spec.url)) as Transport;
+  const options = spec.headers ? { requestInit: { headers: spec.headers } } : undefined;
+  return new StreamableHTTPClientTransport(new URL(spec.url), options) as Transport;
 }
