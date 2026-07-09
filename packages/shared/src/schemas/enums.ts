@@ -56,6 +56,7 @@ export type ApproverChannel = z.infer<typeof ApproverChannel>;
 
 export const apiKeyScopeValues = [
   "approvals:write",
+  "approvals:decide",
   "approvals:read",
   "audit:read",
   "webhooks:write",

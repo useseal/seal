@@ -34,6 +34,32 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+async function pollUntilSettled(
+  ctx: GateContext,
+  initial: ApprovalRequestView,
+  options: RequireOptions,
+): Promise<ApprovalRequestView> {
+  const waitSeconds = Math.min(
+    Math.max(options.waitSeconds ?? MAX_WAIT_SECONDS, 1),
+    MAX_WAIT_SECONDS,
+  );
+  const deadline = options.timeoutMs !== undefined ? Date.now() + options.timeoutMs : undefined;
+
+  let current = initial;
+  while (current.status === "pending" || current.status === "escalated") {
+    if (options.signal?.aborted) throw new ApprovalPendingError(current);
+    if (deadline !== undefined && Date.now() >= deadline) throw new ApprovalPendingError(current);
+
+    // The server long-polls only a `pending` request; an `escalated` one returns
+    // immediately, so back off client-side to avoid a hot loop.
+    if (current.status === "escalated") await delay(waitSeconds * 1000, options.signal);
+
+    current = await gateFetch(ctx, `/v1/approvals/${current.id}?wait=${waitSeconds}`);
+  }
+
+  return settle(current);
+}
+
 export async function requireApproval(
   ctx: GateContext,
   input: ApprovalRequestInput,
@@ -47,23 +73,15 @@ export async function requireApproval(
   if (created.status !== "pending" && created.status !== "escalated") return settle(created);
   if (options.poll === false) return created;
 
-  const waitSeconds = Math.min(
-    Math.max(options.waitSeconds ?? MAX_WAIT_SECONDS, 1),
-    MAX_WAIT_SECONDS,
-  );
-  const deadline = options.timeoutMs !== undefined ? Date.now() + options.timeoutMs : undefined;
+  return pollUntilSettled(ctx, created, options);
+}
 
-  let current = created;
-  while (current.status === "pending" || current.status === "escalated") {
-    if (options.signal?.aborted) throw new ApprovalPendingError(current);
-    if (deadline !== undefined && Date.now() >= deadline) throw new ApprovalPendingError(current);
-
-    // The server long-polls only a `pending` request; an `escalated` one returns
-    // immediately, so back off client-side to avoid a hot loop.
-    if (current.status === "escalated") await delay(waitSeconds * 1000, options.signal);
-
-    current = await gateFetch(ctx, `/v1/approvals/${current.id}?wait=${waitSeconds}`);
-  }
-
-  return settle(current);
+export async function waitForApproval(
+  ctx: GateContext,
+  approvalId: string,
+  options: RequireOptions = {},
+): Promise<ApprovalRequestView> {
+  const current = await gateFetch(ctx, `/v1/approvals/${encodeURIComponent(approvalId)}`);
+  if (current.status !== "pending" && current.status !== "escalated") return settle(current);
+  return pollUntilSettled(ctx, current, options);
 }

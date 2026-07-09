@@ -1,13 +1,25 @@
+import { randomUUID } from "node:crypto";
+
 import type { JSONRPCMessage, RequestId } from "@modelcontextprotocol/sdk/types.js";
-import type { ApprovalRequestInput, ApprovalRequestView } from "@sentinel/shared";
+import type { ApprovalRequestInput, ApprovalRequestView, DecisionInput } from "@sentinel/shared";
 
 import { DEFAULT_ASYNC_MODE, pendingResult, type AsyncMode } from "../approval/async.js";
+import {
+  clientSupportsElicitation,
+  elicitAction,
+  elicitationCreate,
+  elicitTimeoutMs,
+  isElicitId,
+  type ElicitAction,
+} from "../approval/inline.js";
 import { applyDecision } from "../approval/resume.js";
 
 import { sanitizeToolsListResult } from "./sanitize.js";
 
 export interface ApprovalGate {
   require(input: ApprovalRequestInput, options?: { poll?: boolean }): Promise<ApprovalRequestView>;
+  wait(approvalId: string): Promise<ApprovalRequestView>;
+  decide(approvalId: string, input: DecisionInput): Promise<ApprovalRequestView>;
 }
 
 export interface Interceptor {
@@ -51,10 +63,69 @@ function errorMessage(id: RequestId, code: number, message: string): JSONRPCMess
 
 export function createToolsCallInterceptor(options: ToolsCallInterceptorOptions): Interceptor {
   const pendingToolsList = new Set<RequestId>();
+  const pendingElicitations = new Map<RequestId, (message: JSONRPCMessage) => void>();
   const asyncMode = options.asyncMode ?? DEFAULT_ASYNC_MODE;
+  let elicitationCapable = false;
 
   const respondError = (id: RequestId, code: number, message: string): void => {
     options.sendToClient(errorMessage(id, code, message)).catch(options.onError);
+  };
+
+  const forwardApproved = async (
+    message: JSONRPCMessage,
+    id: RequestId,
+    view: ApprovalRequestView,
+  ): Promise<void> => {
+    if (view.status !== "approved") {
+      respondError(id, DENY_CODE, `Approval not granted (${view.status})`);
+      return;
+    }
+    await options.sendToUpstream(applyDecision(message, view));
+  };
+
+  const elicit = (view: ApprovalRequestView): Promise<ElicitAction> => {
+    const elicitId = `sentinel-elicit-${randomUUID()}`;
+    return new Promise<ElicitAction>((resolve, reject) => {
+      const timeoutMs = elicitTimeoutMs(view.expiresAt);
+      const timer =
+        timeoutMs !== undefined
+          ? setTimeout(() => {
+              pendingElicitations.delete(elicitId);
+              reject(new Error("Approval elicitation timed out"));
+            }, timeoutMs)
+          : undefined;
+      pendingElicitations.set(elicitId, (response) => {
+        if (timer) clearTimeout(timer);
+        pendingElicitations.delete(elicitId);
+        resolve(elicitAction(response));
+      });
+      options.sendToClient(elicitationCreate(elicitId, view)).catch((error: unknown) => {
+        if (timer) clearTimeout(timer);
+        pendingElicitations.delete(elicitId);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      });
+    });
+  };
+
+  const runInline = async (
+    message: JSONRPCMessage,
+    id: RequestId,
+    created: ApprovalRequestView,
+  ): Promise<void> => {
+    let action: ElicitAction;
+    try {
+      action = await elicit(created);
+    } catch {
+      respondError(id, DENY_CODE, "Approval elicitation failed");
+      return;
+    }
+    const verdict = action === "accept" ? "approved" : "rejected";
+    const decided = await options.gate.decide(created.id, { verdict });
+    if (verdict === "approved") {
+      await forwardApproved(message, id, decided);
+    } else {
+      respondError(id, DENY_CODE, "Approval rejected");
+    }
   };
 
   const evaluate = async (
@@ -70,22 +141,24 @@ export function createToolsCallInterceptor(options: ToolsCallInterceptorOptions)
       context: { via: "mcp-proxy" },
     };
     try {
-      if (asyncMode === "pending") {
-        const view = await options.gate.require(input, { poll: false });
-        if (view.status === "approved") {
-          await options.sendToUpstream(applyDecision(message, view));
-          return;
-        }
-        await options.sendToClient(pendingResult(id, view));
+      const created = await options.gate.require(input, { poll: false });
+      if (created.status === "approved") {
+        await options.sendToUpstream(applyDecision(message, created));
         return;
       }
 
-      const view = await options.gate.require(input, { poll: true });
-      if (view.status !== "approved") {
-        respondError(id, DENY_CODE, `Approval not granted (${view.status})`);
+      if (elicitationCapable) {
+        await runInline(message, id, created);
         return;
       }
-      await options.sendToUpstream(applyDecision(message, view));
+
+      if (asyncMode === "pending") {
+        await options.sendToClient(pendingResult(id, created));
+        return;
+      }
+
+      const settled = await options.gate.wait(created.id);
+      await forwardApproved(message, id, settled);
     } catch (error) {
       respondError(id, DENY_CODE, error instanceof Error ? error.message : "Denied");
     }
@@ -93,8 +166,19 @@ export function createToolsCallInterceptor(options: ToolsCallInterceptorOptions)
 
   return {
     handleClientMessage(message: JSONRPCMessage): Promise<boolean> {
+      const responseTarget = responseId(message);
+      if (responseTarget !== undefined && isElicitId(responseTarget)) {
+        pendingElicitations.get(responseTarget)?.(message);
+        return Promise.resolve(true);
+      }
+
       const request = asRequest(message);
       if (!request) return Promise.resolve(false);
+
+      if (request.method === "initialize") {
+        elicitationCapable = clientSupportsElicitation(request.params);
+        return Promise.resolve(false);
+      }
 
       if (request.method === "tools/list") {
         pendingToolsList.add(request.id);
