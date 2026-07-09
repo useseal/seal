@@ -1,14 +1,20 @@
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { describe, expect, it } from "vitest";
 
-import { createProxyServer, MCP_PROXY_PACKAGE } from "./index.js";
+import {
+  createHttpProxy,
+  createUpstreamTransport,
+  MCP_PROXY_PACKAGE,
+  runStdioProxy,
+} from "./index.js";
 
-describe("@sentinel/mcp-proxy smoke", () => {
+describe("@sentinel/mcp-proxy exports", () => {
   it("exposes its package name", () => {
     expect(MCP_PROXY_PACKAGE).toBe("@sentinel/mcp-proxy");
   });
 
-  it("constructs a no-op MCP server", () => {
-    expect(createProxyServer()).toBeInstanceOf(Server);
+  it("exposes the proxy entry points", () => {
+    expect(typeof runStdioProxy).toBe("function");
+    expect(typeof createHttpProxy).toBe("function");
+    expect(typeof createUpstreamTransport).toBe("function");
   });
 });

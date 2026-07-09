@@ -1,38 +1,53 @@
 # @sentinel/mcp-proxy
 
-MCP-native approval gateway. **Phase 0/1: stub only.** This package exists to
-reserve `apps/mcp-proxy` as a compiling placeholder so Phase 2 can start without
-scaffolding friction. It boots a no-op MCP server and prints usage when run.
+MCP-native approval gateway. A transparent proxy between an MCP client and one upstream
+MCP server: it relays every method untouched — including the server→client requests
+(`elicitation/create`, `sampling/createMessage`) that single-direction gateways drop — so
+later phases can gate `tools/call` on the approval engine without changing the agent's code.
 
-The real gateway is the product's key differentiator and lands in **Phase 2**
-(PROJECT.md §3.2, §6 Fase 2). Nothing in this package intercepts calls or evaluates
-policy today.
+**Phase 3.1 (this package): core transport + relay only.** Policy evaluation, `tools/call`
+interception, and the approval paths land in 3.2+ (see `tasks/phase-3-mcp/`).
 
-## Phase 2 contract (do not implement before Phase 2)
+## What works today
 
-- **Dual-path approval** — a `tools/call` can be gated either inline (elicitation
-  back to the caller) or out-of-band (async approval request resolved by a human),
-  selected by policy.
-- **Bidirectional relay** — the proxy sits between an MCP client and one or more
-  upstream MCP servers, forwarding requests/responses transparently until a call
-  matches a policy that requires approval.
-- **`tools/call` interception** — only `tools/call` is gated; other MCP methods
-  relay untouched. Interception hooks into the approval engine (Phase 1 API).
-- **Transports** — support stdio and Streamable HTTP on both the client-facing and
-  upstream-facing sides.
-- **No credential passthrough** — the proxy never forwards caller credentials to
-  upstreams; auth to upstreams is configured server-side (PROJECT.md §7).
+- **Transparent bidirectional relay** (`proxy/relay.ts`, `proxy/session.ts`) — a raw JSON-RPC
+  message pump between two transports. Client capabilities propagate on `initialize` because the
+  relay is transparent; server→client requests round-trip correctly (proven in `session.test.ts`).
+- **Upstream transports** (`transports/upstream.ts`) — stdio (spawns a local MCP server) and
+  Streamable HTTP.
+- **Client-facing transports** — stdio (`server/stdio.ts`, proxy launched by the client) and
+  Streamable HTTP with per-session routing (`server/http.ts`).
+- **Lifecycle** — a single, idempotent session close; send/transport errors tear the session down
+  instead of hanging. The relay deliberately does not recursively close its peer (that double-close
+  deadlocks teardown).
 
-## Current surface
+## Usage
 
-- `createProxyServer()` — constructs a no-op `Server` (no capabilities, no handlers).
-- CLI (`sentinel-mcp-proxy` / `pnpm start`) — prints usage and exits.
+```sh
+# stdio client-facing (the client launches the proxy), stdio upstream
+sentinel-mcp-proxy --upstream-command node --upstream-arg ./my-mcp-server.js
+
+# HTTP upstream
+sentinel-mcp-proxy --upstream-url http://localhost:8080/mcp
+
+# Streamable HTTP client-facing on :9000
+sentinel-mcp-proxy --port 9000 --upstream-url http://localhost:8080/mcp
+```
+
+CLI flags are minimal by design; declarative configuration (`sentinel.config.ts`) arrives in 3.5.
+
+## Known refinements (tracked for 3.2+)
+
+- Streamable HTTP server→client requests currently route to the standalone SSE stream; associating
+  them with the originating request's stream (`relatedRequestId`) is a follow-up validated against a
+  real HTTP client.
+- No credential passthrough to upstreams (PROJECT.md §7) is enforced by construction; upstream auth
+  is configured server-side in 3.5.
 
 ## Scripts
 
-| Script           | Purpose           |
-| ---------------- | ----------------- |
-| `pnpm build`     | Bundle with tsup  |
-| `pnpm start`     | Run the stub CLI  |
-| `pnpm typecheck` | `tsc -b`          |
-| `pnpm test`      | Vitest smoke test |
+| Script           | Purpose                     |
+| ---------------- | --------------------------- |
+| `pnpm build`     | Bundle with tsup            |
+| `pnpm typecheck` | `tsc -b`                    |
+| `pnpm test`      | Vitest (relay + transports) |
