@@ -218,6 +218,17 @@ describe("tools/call interceptor", () => {
     );
   });
 
+  it("swallows a stray elicitation-namespaced response instead of relaying it upstream", async () => {
+    const { interceptor, toUpstream } = harness(makeGate());
+    const stray: JSONRPCMessage = {
+      jsonrpc: "2.0",
+      id: "sentinel-elicit-late",
+      result: { action: "accept" },
+    };
+    expect(await interceptor.handleClientMessage(stray)).toBe(true);
+    expect(toUpstream).toHaveLength(0);
+  });
+
   it("rejects a malformed tools/call with a missing name", async () => {
     const { interceptor, toClient, toUpstream } = harness(makeGate());
     const bad: JSONRPCMessage = {

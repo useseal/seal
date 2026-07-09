@@ -5,6 +5,12 @@ import { presentApproval } from "./present.js";
 
 export type ElicitAction = "accept" | "decline" | "cancel";
 
+export const ELICIT_ID_PREFIX = "sentinel-elicit-";
+
+export function isElicitId(id: unknown): boolean {
+  return typeof id === "string" && id.startsWith(ELICIT_ID_PREFIX);
+}
+
 export function clientSupportsElicitation(params: Record<string, unknown> | undefined): boolean {
   const capabilities = params?.capabilities;
   return (

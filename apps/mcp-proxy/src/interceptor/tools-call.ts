@@ -9,6 +9,7 @@ import {
   elicitAction,
   elicitationCreate,
   elicitTimeoutMs,
+  isElicitId,
   type ElicitAction,
 } from "../approval/inline.js";
 import { applyDecision } from "../approval/resume.js";
@@ -166,12 +167,9 @@ export function createToolsCallInterceptor(options: ToolsCallInterceptorOptions)
   return {
     handleClientMessage(message: JSONRPCMessage): Promise<boolean> {
       const responseTarget = responseId(message);
-      if (responseTarget !== undefined) {
-        const resolver = pendingElicitations.get(responseTarget);
-        if (resolver) {
-          resolver(message);
-          return Promise.resolve(true);
-        }
+      if (responseTarget !== undefined && isElicitId(responseTarget)) {
+        pendingElicitations.get(responseTarget)?.(message);
+        return Promise.resolve(true);
       }
 
       const request = asRequest(message);
