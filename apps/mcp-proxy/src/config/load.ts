@@ -110,6 +110,11 @@ function buildSpec(
         validationError(`Missing env var ${upstream.auth.valueEnv} for upstream ${upstream.name}`),
       );
     }
+    return ok({
+      transport: "http",
+      url: upstream.url,
+      headers: { [upstream.auth.header]: value },
+    });
   }
   return ok({ transport: "http", url: upstream.url });
 }

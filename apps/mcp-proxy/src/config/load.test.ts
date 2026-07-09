@@ -72,8 +72,8 @@ describe("resolveRun", () => {
     expect(res.value.spec.env).toEqual({ GITHUB_TOKEN: "ght" });
   });
 
-  it("fails closed for http upstream auth env missing", () => {
-    const config = parse({
+  const httpAuthConfig = (): Config =>
+    parse({
       sentinel: { apiUrl: "https://api.example.com", apiKeyEnv: "SENTINEL_KEY" },
       upstreams: [
         {
@@ -85,8 +85,20 @@ describe("resolveRun", () => {
         },
       ],
     });
-    const res = resolveRun(config, undefined, { SENTINEL_KEY: "sk" });
+
+  it("fails closed for http upstream auth env missing", () => {
+    const res = resolveRun(httpAuthConfig(), undefined, { SENTINEL_KEY: "sk" });
     expect(res.ok).toBe(false);
+  });
+
+  it("attaches the resolved auth header to the http spec", () => {
+    const res = resolveRun(httpAuthConfig(), undefined, {
+      SENTINEL_KEY: "sk",
+      UPSTREAM_TOKEN: "Bearer xyz",
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok || res.value.spec.transport !== "http") return;
+    expect(res.value.spec.headers).toEqual({ authorization: "Bearer xyz" });
   });
 
   it("requires an explicit name when multiple upstreams exist", () => {
