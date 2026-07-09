@@ -28,6 +28,7 @@ export const ApprovalRequestView = z.object({
   createdAt: z.string().datetime(),
   expiresAt: z.string().datetime().nullable(),
   feedback: z.string().nullable().optional(),
+  editedPayload: JsonObject.nullable().optional(),
 });
 export type ApprovalRequestView = z.infer<typeof ApprovalRequestView>;
 

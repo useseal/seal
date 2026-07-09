@@ -18,13 +18,26 @@ export {
   type ApprovalGate,
   type Interceptor,
 } from "./interceptor/tools-call.js";
+export { DEFAULT_ASYNC_MODE, pendingResult, type AsyncMode } from "./approval/async.js";
+export { applyDecision } from "./approval/resume.js";
+
+function asyncModeFromEnv(): "hold" | "pending" | undefined {
+  const mode = process.env.SENTINEL_ASYNC_MODE;
+  if (mode === "hold" || mode === "pending") return mode;
+  return undefined;
+}
 
 function policyFromEnv(): ProxyPolicy | undefined {
   const baseUrl = process.env.SENTINEL_API_URL;
   const apiKey = process.env.SENTINEL_API_KEY;
   const policyKey = process.env.SENTINEL_POLICY_KEY;
   if (!baseUrl || !apiKey || !policyKey) return undefined;
-  return { gate: createGate({ baseUrl, apiKey }), policyKey };
+  const asyncMode = asyncModeFromEnv();
+  return {
+    gate: createGate({ baseUrl, apiKey }),
+    policyKey,
+    ...(asyncMode !== undefined ? { asyncMode } : {}),
+  };
 }
 
 interface CliArgs {

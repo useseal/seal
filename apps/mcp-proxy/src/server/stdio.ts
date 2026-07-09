@@ -1,6 +1,7 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 
+import type { AsyncMode } from "../approval/async.js";
 import {
   createToolsCallInterceptor,
   type ApprovalGate,
@@ -12,6 +13,7 @@ import { createUpstreamTransport, type UpstreamSpec } from "../transports/upstre
 export interface ProxyPolicy {
   gate: ApprovalGate;
   policyKey: string;
+  asyncMode?: AsyncMode;
 }
 
 export interface RunProxyOptions {
@@ -28,6 +30,7 @@ export function buildInterceptor(
   return createToolsCallInterceptor({
     gate: policy.gate,
     policyKey: policy.policyKey,
+    ...(policy.asyncMode !== undefined ? { asyncMode: policy.asyncMode } : {}),
     sendToClient: (message) => clientFacing.send(message),
     sendToUpstream: (message) => upstream.send(message),
     onError,

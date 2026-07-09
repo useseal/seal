@@ -5,8 +5,8 @@ MCP server: it relays every method untouched — including the server→client r
 (`elicitation/create`, `sampling/createMessage`) that single-direction gateways drop — so
 later phases can gate `tools/call` on the approval engine without changing the agent's code.
 
-**Phase 3.2 (this package): relay + `tools/call` gating.** The async hold/pending resume and inline
-elicitation approval land in 3.3/3.4 (see `tasks/phase-3-mcp/`).
+**Phase 3.3 (this package): relay + `tools/call` gating + async approval fallback.** Inline
+elicitation approval lands in 3.4 (see `tasks/phase-3-mcp/`).
 
 ## What works today
 
@@ -15,10 +15,16 @@ elicitation approval land in 3.3/3.4 (see `tasks/phase-3-mcp/`).
   relay is transparent; server→client requests round-trip correctly (proven in `session.test.ts`).
 - **`tools/call` interception** (`interceptor/`) — when a policy is configured, only `tools/call`
   is gated (all other methods relay untouched). Each call is evaluated against the Phase 1 approval
-  API (`gate.require`, which runs the policy engine and audits): **approved** → forwarded upstream,
-  **rejected/expired/error** → MCP error (fail-closed, deny), **pending** → handed off to the async
-  approval path (3.3; stubbed here as an approval-required response). `tools/list` descriptions are
-  sanitized (control/invisible characters stripped) to blunt tool-poisoning.
+  API (`gate.require`, which runs the policy engine and audits): **approved** → forwarded upstream
+  (with the reviewer's edited payload when present), **rejected/expired/error** → MCP error
+  (fail-closed, deny). `tools/list` descriptions are sanitized (control/invisible characters
+  stripped) to blunt tool-poisoning.
+- **Async approval fallback** (`approval/`) — when a call needs human approval, the proxy behaves
+  per `SENTINEL_ASYNC_MODE`: **hold** (default) blocks the `tools/call` on the Phase 1 long-poll
+  until the decision lands (bounded by the policy `timeout_s`; expiry/reject → deny), then relays
+  the approved (possibly edited) call upstream; **pending** returns a structured pending result with
+  the approval id immediately so the agent can resume later via the SDK. No proxy-local state or
+  timeout — the Phase 1 approval + timeout machinery is the single source of truth.
 - **Upstream transports** (`transports/upstream.ts`) — stdio (spawns a local MCP server) and
   Streamable HTTP.
 - **Client-facing transports** — stdio (`server/stdio.ts`, proxy launched by the client) and
@@ -35,6 +41,7 @@ Set the Sentinel API credentials; without them the proxy runs as a pure relay (n
 export SENTINEL_API_URL=https://api.example.com
 export SENTINEL_API_KEY=sk_...          # scope: approvals:write
 export SENTINEL_POLICY_KEY=wire-transfers
+export SENTINEL_ASYNC_MODE=hold         # hold (default) | pending
 ```
 
 Per-tool policy mapping and file-based configuration arrive in 3.5.
