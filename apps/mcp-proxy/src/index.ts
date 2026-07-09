@@ -1,7 +1,9 @@
 import { fileURLToPath } from "node:url";
 
+import { createGate } from "@sentinel/sdk";
+
 import { createHttpProxy } from "./server/http.js";
-import { runStdioProxy } from "./server/stdio.js";
+import { runStdioProxy, type ProxyPolicy } from "./server/stdio.js";
 import type { UpstreamSpec } from "./transports/upstream.js";
 
 export const MCP_PROXY_PACKAGE = "@sentinel/mcp-proxy" as const;
@@ -9,8 +11,21 @@ export const MCP_PROXY_PACKAGE = "@sentinel/mcp-proxy" as const;
 export { ProxySession, type ProxySessionOptions } from "./proxy/session.js";
 export { pump } from "./proxy/relay.js";
 export { createUpstreamTransport, type UpstreamSpec } from "./transports/upstream.js";
-export { runStdioProxy } from "./server/stdio.js";
+export { runStdioProxy, type ProxyPolicy, type RunProxyOptions } from "./server/stdio.js";
 export { createHttpProxy, type HttpProxyOptions } from "./server/http.js";
+export {
+  createToolsCallInterceptor,
+  type ApprovalGate,
+  type Interceptor,
+} from "./interceptor/tools-call.js";
+
+function policyFromEnv(): ProxyPolicy | undefined {
+  const baseUrl = process.env.SENTINEL_API_URL;
+  const apiKey = process.env.SENTINEL_API_KEY;
+  const policyKey = process.env.SENTINEL_POLICY_KEY;
+  if (!baseUrl || !apiKey || !policyKey) return undefined;
+  return { gate: createGate({ baseUrl, apiKey }), policyKey };
+}
 
 interface CliArgs {
   spec: UpstreamSpec;
@@ -56,14 +71,18 @@ function describe(spec: UpstreamSpec): string {
 async function main(argv: readonly string[]): Promise<void> {
   const { spec, port } = parseArgs(argv);
   const onError = (error: Error): void => console.error(`[${MCP_PROXY_PACKAGE}]`, error.message);
+  const policy = policyFromEnv();
+  const mode = policy ? `gating tools/call via ${policy.policyKey}` : "relay only (no policy)";
 
   if (port !== undefined) {
-    createHttpProxy({ spec, port, onError });
-    console.error(`[${MCP_PROXY_PACKAGE}] listening on :${port}, proxying ${describe(spec)}`);
+    createHttpProxy({ spec, port, policy, onError });
+    console.error(
+      `[${MCP_PROXY_PACKAGE}] listening on :${port}, ${mode}, proxying ${describe(spec)}`,
+    );
     return;
   }
-  await runStdioProxy(spec, onError);
-  console.error(`[${MCP_PROXY_PACKAGE}] stdio proxy for ${describe(spec)}`);
+  await runStdioProxy(spec, { policy, onError });
+  console.error(`[${MCP_PROXY_PACKAGE}] stdio proxy, ${mode}, for ${describe(spec)}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

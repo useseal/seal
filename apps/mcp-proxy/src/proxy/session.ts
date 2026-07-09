@@ -1,10 +1,13 @@
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 
+import type { Interceptor } from "../interceptor/tools-call.js";
+
 import { pump } from "./relay.js";
 
 export interface ProxySessionOptions {
   clientFacing: Transport;
   upstream: Transport;
+  interceptor?: Interceptor | undefined;
   onError?: ((error: Error) => void) | undefined;
   onClose?: (() => void) | undefined;
 }
@@ -12,6 +15,7 @@ export interface ProxySessionOptions {
 export class ProxySession {
   private readonly clientFacing: Transport;
   private readonly upstream: Transport;
+  private readonly interceptor: Interceptor | undefined;
   private readonly onError: ((error: Error) => void) | undefined;
   private readonly onClose: (() => void) | undefined;
   private closing = false;
@@ -19,14 +23,30 @@ export class ProxySession {
   constructor(options: ProxySessionOptions) {
     this.clientFacing = options.clientFacing;
     this.upstream = options.upstream;
+    this.interceptor = options.interceptor;
     this.onError = options.onError;
     this.onClose = options.onClose;
   }
 
   async open(): Promise<void> {
     const fail = (error: Error) => this.handleError(error);
-    pump(this.clientFacing, this.upstream, fail);
-    pump(this.upstream, this.clientFacing, fail);
+    const interceptor = this.interceptor;
+    if (interceptor) {
+      this.clientFacing.onmessage = (message) => {
+        interceptor
+          .handleClientMessage(message)
+          .then((handled) => {
+            if (!handled) this.upstream.send(message).catch(fail);
+          })
+          .catch(fail);
+      };
+      this.upstream.onmessage = (message) => {
+        this.clientFacing.send(interceptor.transformUpstreamMessage(message)).catch(fail);
+      };
+    } else {
+      pump(this.clientFacing, this.upstream, fail);
+      pump(this.upstream, this.clientFacing, fail);
+    }
     this.clientFacing.onerror = fail;
     this.upstream.onerror = fail;
     this.clientFacing.onclose = () => void this.close();

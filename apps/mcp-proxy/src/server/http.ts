@@ -7,12 +7,15 @@ import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { ProxySession } from "../proxy/session.js";
 import { createUpstreamTransport, type UpstreamSpec } from "../transports/upstream.js";
 
+import { buildInterceptor, type ProxyPolicy } from "./stdio.js";
+
 const SESSION_HEADER = "mcp-session-id";
 
 export interface HttpProxyOptions {
   spec: UpstreamSpec;
   port: number;
-  onError?: (error: Error) => void;
+  policy?: ProxyPolicy | undefined;
+  onError?: ((error: Error) => void) | undefined;
 }
 
 export function createHttpProxy(options: HttpProxyOptions): Server {
@@ -32,9 +35,15 @@ export function createHttpProxy(options: HttpProxyOptions): Server {
         transports.set(id, transport);
       },
     });
+    const clientFacing = transport as Transport;
+    const upstream = createUpstreamTransport(options.spec);
+    const onError = options.onError ?? (() => {});
     const session = new ProxySession({
-      clientFacing: transport as Transport,
-      upstream: createUpstreamTransport(options.spec),
+      clientFacing,
+      upstream,
+      interceptor: options.policy
+        ? buildInterceptor(options.policy, clientFacing, upstream, onError)
+        : undefined,
       onError: options.onError,
       onClose: () => {
         if (transport.sessionId) transports.delete(transport.sessionId);

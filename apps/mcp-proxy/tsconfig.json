@@ -6,7 +6,7 @@
     "emitDeclarationOnly": true,
     "tsBuildInfoFile": "./dist-tsc/.tsbuildinfo"
   },
-  "references": [{ "path": "../../packages/shared" }],
+  "references": [{ "path": "../../packages/shared" }, { "path": "../../packages/sdk" }],
   "include": ["src/**/*.ts"],
   "exclude": ["dist", "dist-tsc", "node_modules", "**/*.test.ts"]
 }
