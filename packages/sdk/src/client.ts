@@ -1,9 +1,11 @@
 import {
   ApprovalRequestView,
   type ApprovalRequestInput,
+  type AskInput,
   type DecisionInput,
 } from "@sentinel/shared";
 
+import { askHuman, type AskResult } from "./ask.js";
 import { decideApproval } from "./decide.js";
 import { GateApiError } from "./errors.js";
 import { requireApproval, waitForApproval, type RequireOptions } from "./require.js";
@@ -25,6 +27,7 @@ export interface GateContext {
 
 export interface Gate {
   require(input: ApprovalRequestInput, options?: RequireOptions): Promise<ApprovalRequestView>;
+  ask(input: AskInput, options?: RequireOptions): Promise<AskResult>;
   wait(approvalId: string, options?: RequireOptions): Promise<ApprovalRequestView>;
   decide(approvalId: string, input: DecisionInput): Promise<ApprovalRequestView>;
   resume(approvalId: string): Promise<ApprovalRequestView>;
@@ -79,6 +82,7 @@ export function createGate(options: GateOptions): Gate {
 
   return {
     require: (input, opts) => requireApproval(ctx, input, opts),
+    ask: (input, opts) => askHuman(ctx, input, opts),
     wait: (approvalId, opts) => waitForApproval(ctx, approvalId, opts),
     decide: (approvalId, input) => decideApproval(ctx, approvalId, input),
     resume: (approvalId) => resumeApproval(ctx, approvalId),

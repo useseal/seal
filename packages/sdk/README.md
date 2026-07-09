@@ -59,6 +59,25 @@ gate.require(input, {
 });
 ```
 
+## Ask a human (human-as-tool)
+
+When the agent needs a human's judgement as **information** — not a yes/no gate — use `gate.ask()`.
+It resolves to the exact text the reviewer typed once they answer (in the dashboard or Slack).
+
+```ts
+import { createGate, ApprovalRejectedError } from "@sentinel/sdk";
+
+const { answer } = await gate.ask({
+  question: "What's the customer's refund reason?",
+  policyKey: "asks", // a policy that routes questions to human reviewers
+  context: { ticketId: "T-4821" },
+});
+// `answer` is the reviewer's free text.
+```
+
+`ask()` resolves once answered; a declined question throws `ApprovalRejectedError`, and an unanswered
+one follows the same expiry/timeout errors as `require()` — it never fabricates an answer.
+
 ## Resume a suspended workflow
 
 ```ts

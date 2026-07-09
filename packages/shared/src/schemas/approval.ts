@@ -32,6 +32,23 @@ export const ApprovalRequestView = z.object({
 });
 export type ApprovalRequestView = z.infer<typeof ApprovalRequestView>;
 
+export const ASK_ACTION = "sentinel.ask" as const;
+export const ASK_QUESTION_MAX = 2000;
+export const ASK_ANSWER_MAX = 5000;
+
+export function isAskAction(action: string): boolean {
+  return action === ASK_ACTION;
+}
+
+export const AskInput = z.object({
+  question: z.string().min(1).max(ASK_QUESTION_MAX),
+  policyKey: z.string().min(1).max(200),
+  context: JsonObject.optional(),
+  agent: z.string().min(1).max(200).optional(),
+  idempotencyKey: z.string().min(1).max(200).optional(),
+});
+export type AskInput = z.infer<typeof AskInput>;
+
 /** A reviewer's decision on a pending approval (task 1.8). */
 export const DecisionInput = z.object({
   verdict: Verdict,
