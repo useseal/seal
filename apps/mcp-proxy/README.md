@@ -5,8 +5,8 @@ MCP server: it relays every method untouched — including the server→client r
 (`elicitation/create`, `sampling/createMessage`) that single-direction gateways drop — so
 later phases can gate `tools/call` on the approval engine without changing the agent's code.
 
-**Phase 3.3 (this package): relay + `tools/call` gating + async approval fallback.** Inline
-elicitation approval lands in 3.4 (see `tasks/phase-3-mcp/`).
+**Phase 3.4 (this package): relay + `tools/call` gating + async fallback + inline elicitation
+approval.** Declarative config and per-tool policy mapping land in 3.5 (see `tasks/phase-3-mcp/`).
 
 ## What works today
 
@@ -19,11 +19,18 @@ elicitation approval lands in 3.4 (see `tasks/phase-3-mcp/`).
   (with the reviewer's edited payload when present), **rejected/expired/error** → MCP error
   (fail-closed, deny). `tools/list` descriptions are sanitized (control/invisible characters
   stripped) to blunt tool-poisoning.
-- **Async approval fallback** (`approval/`) — when a call needs human approval, the proxy behaves
-  per `SENTINEL_ASYNC_MODE`: **hold** (default) blocks the `tools/call` on the Phase 1 long-poll
-  until the decision lands (bounded by the policy `timeout_s`; expiry/reject → deny), then relays
-  the approved (possibly edited) call upstream; **pending** returns a structured pending result with
-  the approval id immediately so the agent can resume later via the SDK. No proxy-local state or
+- **Inline elicitation approval** (`approval/inline.ts`, `approval/present.ts`) — when the client
+  advertised the `elicitation` capability on `initialize`, a gated call is approved **in-session**:
+  the proxy emits `elicitation/create` (proposal → context ordering) and awaits the response, bounded
+  by the policy `timeout_s`. `accept` → submits an `approved` decision to Phase 1 and relays upstream;
+  `decline`/`cancel`/timeout → deny. The decision is recorded through the same Phase 1 flow
+  (Decision + AuditEvent) as a dashboard or Slack decision — one decision shape. Form mode requests
+  **no** input fields, so no sensitive data is ever solicited (§7).
+- **Async approval fallback** (`approval/async.ts`) — when the client can't approve inline, the proxy
+  behaves per `SENTINEL_ASYNC_MODE`: **hold** (default) blocks the `tools/call` on the Phase 1
+  long-poll until the decision lands (bounded by the policy `timeout_s`; expiry/reject → deny), then
+  relays the approved (possibly edited) call upstream; **pending** returns a structured pending result
+  with the approval id immediately so the agent can resume later via the SDK. No proxy-local state or
   timeout — the Phase 1 approval + timeout machinery is the single source of truth.
 - **Upstream transports** (`transports/upstream.ts`) — stdio (spawns a local MCP server) and
   Streamable HTTP.
@@ -39,10 +46,14 @@ Set the Sentinel API credentials; without them the proxy runs as a pure relay (n
 
 ```sh
 export SENTINEL_API_URL=https://api.example.com
-export SENTINEL_API_KEY=sk_...          # scope: approvals:write
+export SENTINEL_API_KEY=sk_...          # scopes: approvals:write, approvals:decide (inline)
 export SENTINEL_POLICY_KEY=wire-transfers
 export SENTINEL_ASYNC_MODE=hold         # hold (default) | pending
 ```
+
+Inline elicitation approval submits decisions to `POST /v1/approvals/:id/decision`, which requires
+the `approvals:decide` scope. Grant it only on keys used by a proxy that approves in-session; a
+create-only key (`approvals:write`) still works for the async fallback paths.
 
 Per-tool policy mapping and file-based configuration arrive in 3.5.
 

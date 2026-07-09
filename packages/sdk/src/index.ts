@@ -24,6 +24,7 @@ export type {
   ApprovalRequestInput,
   ApprovalRequestView,
   ApprovalStatus,
+  DecisionInput,
   Verdict,
   WebhookEvent,
   WebhookEventType,

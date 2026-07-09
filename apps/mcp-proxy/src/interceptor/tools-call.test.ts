@@ -1,5 +1,5 @@
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
-import type { ApprovalRequestView, JsonObject } from "@sentinel/shared";
+import type { ApprovalRequestView, DecisionInput, JsonObject } from "@sentinel/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import type { AsyncMode } from "../approval/async.js";
@@ -21,12 +21,19 @@ function view(
   };
 }
 
-function gateReturning(v: ApprovalRequestView): ApprovalGate {
-  return { require: () => Promise.resolve(v) };
+interface GateStub {
+  require?: (opts?: { poll?: boolean }) => Promise<ApprovalRequestView>;
+  wait?: () => Promise<ApprovalRequestView>;
+  decide?: (input: DecisionInput) => Promise<ApprovalRequestView>;
 }
 
-function gateThrowing(error: Error): ApprovalGate {
-  return { require: () => Promise.reject(error) };
+function makeGate(stub: GateStub = {}): ApprovalGate {
+  return {
+    require: (_input, opts) => (stub.require ?? (() => Promise.resolve(view("approved"))))(opts),
+    wait: () => (stub.wait ?? (() => Promise.resolve(view("approved"))))(),
+    decide: (_id, input) =>
+      (stub.decide ?? ((i: DecisionInput) => Promise.resolve(view(i.verdict))))(input),
+  };
 }
 
 function harness(gate: ApprovalGate, asyncMode?: AsyncMode) {
@@ -56,9 +63,18 @@ const toolCall: JSONRPCMessage = {
   params: { name: "transfer", arguments: { amount: 10000 } },
 };
 
+const initializeWithElicitation: JSONRPCMessage = {
+  jsonrpc: "2.0",
+  id: 0,
+  method: "initialize",
+  params: { capabilities: { elicitation: {} } },
+};
+
 describe("tools/call interceptor", () => {
-  it("forwards an approved call to the upstream and does not answer the client", async () => {
-    const { interceptor, toClient, toUpstream } = harness(gateReturning(view("approved")));
+  it("forwards an auto-approved call to the upstream and does not answer the client", async () => {
+    const { interceptor, toClient, toUpstream } = harness(
+      makeGate({ require: () => Promise.resolve(view("approved")) }),
+    );
     const handled = await interceptor.handleClientMessage(toolCall);
     await vi.waitFor(() => expect(toUpstream).toHaveLength(1));
 
@@ -68,7 +84,9 @@ describe("tools/call interceptor", () => {
   });
 
   it("relays the edited payload to the upstream on approve-with-edit", async () => {
-    const { interceptor, toUpstream } = harness(gateReturning(view("approved", { amount: 1 })));
+    const { interceptor, toUpstream } = harness(
+      makeGate({ require: () => Promise.resolve(view("approved", { amount: 1 })) }),
+    );
     await interceptor.handleClientMessage(toolCall);
     await vi.waitFor(() => expect(toUpstream).toHaveLength(1));
 
@@ -80,7 +98,9 @@ describe("tools/call interceptor", () => {
   });
 
   it("denies a rejected or expired call with an error and never calls the upstream", async () => {
-    const { interceptor, toClient, toUpstream } = harness(gateThrowing(new Error("rejected")));
+    const { interceptor, toClient, toUpstream } = harness(
+      makeGate({ require: () => Promise.reject(new Error("rejected")) }),
+    );
     await interceptor.handleClientMessage(toolCall);
     await vi.waitFor(() => expect(toClient).toHaveLength(1));
 
@@ -88,8 +108,25 @@ describe("tools/call interceptor", () => {
     expect(toClient[0]).toMatchObject({ id: 1, error: { code: -32001 } });
   });
 
-  it("in hold mode fails closed when the gate resolves to a non-approved status", async () => {
-    const { interceptor, toClient, toUpstream } = harness(gateReturning(view("pending")));
+  it("in hold mode blocks on wait then relays the approved call", async () => {
+    const { interceptor, toUpstream } = harness(
+      makeGate({
+        require: () => Promise.resolve(view("pending")),
+        wait: () => Promise.resolve(view("approved")),
+      }),
+    );
+    await interceptor.handleClientMessage(toolCall);
+    await vi.waitFor(() => expect(toUpstream).toHaveLength(1));
+    expect(toUpstream[0]).toBe(toolCall);
+  });
+
+  it("in hold mode fails closed when wait resolves to a non-approved status", async () => {
+    const { interceptor, toClient, toUpstream } = harness(
+      makeGate({
+        require: () => Promise.resolve(view("pending")),
+        wait: () => Promise.resolve(view("pending")),
+      }),
+    );
     await interceptor.handleClientMessage(toolCall);
     await vi.waitFor(() => expect(toClient).toHaveLength(1));
 
@@ -99,7 +136,7 @@ describe("tools/call interceptor", () => {
 
   it("in pending mode returns a structured pending result with the approval id", async () => {
     const { interceptor, toClient, toUpstream } = harness(
-      gateReturning(view("pending")),
+      makeGate({ require: () => Promise.resolve(view("pending")) }),
       "pending",
     );
     await interceptor.handleClientMessage(toolCall);
@@ -117,8 +154,72 @@ describe("tools/call interceptor", () => {
     });
   });
 
+  it("approves inline via elicitation when the client advertised the capability", async () => {
+    const decide = vi.fn((i: DecisionInput) => Promise.resolve(view(i.verdict)));
+    const { interceptor, toClient, toUpstream } = harness(
+      makeGate({ require: () => Promise.resolve(view("pending")), decide }),
+    );
+    await interceptor.handleClientMessage(initializeWithElicitation);
+    await interceptor.handleClientMessage(toolCall);
+
+    await vi.waitFor(() => expect(toClient).toHaveLength(1));
+    const elicit = toClient[0] as { id: string; method: string };
+    expect(elicit.method).toBe("elicitation/create");
+
+    await interceptor.handleClientMessage({
+      jsonrpc: "2.0",
+      id: elicit.id,
+      result: { action: "accept" },
+    });
+
+    await vi.waitFor(() => expect(toUpstream).toHaveLength(1));
+    expect(decide).toHaveBeenCalledWith(expect.objectContaining({ verdict: "approved" }));
+    expect(toUpstream[0]).toBe(toolCall);
+  });
+
+  it("rejects inline when the client declines the elicitation", async () => {
+    const { interceptor, toClient, toUpstream } = harness(
+      makeGate({ require: () => Promise.resolve(view("pending")) }),
+    );
+    await interceptor.handleClientMessage(initializeWithElicitation);
+    await interceptor.handleClientMessage(toolCall);
+
+    await vi.waitFor(() => expect(toClient).toHaveLength(1));
+    const elicit = toClient[0] as { id: string };
+    await interceptor.handleClientMessage({
+      jsonrpc: "2.0",
+      id: elicit.id,
+      result: { action: "decline" },
+    });
+
+    await vi.waitFor(() => expect(toClient).toHaveLength(2));
+    expect(toUpstream).toHaveLength(0);
+    expect(toClient[1]).toMatchObject({ id: 1, error: { code: -32001 } });
+  });
+
+  it("does not attempt inline elicitation when the client did not advertise it", async () => {
+    const { interceptor, toClient, toUpstream } = harness(
+      makeGate({
+        require: () => Promise.resolve(view("pending")),
+        wait: () => Promise.resolve(view("approved")),
+      }),
+    );
+    await interceptor.handleClientMessage({
+      jsonrpc: "2.0",
+      id: 0,
+      method: "initialize",
+      params: { capabilities: {} },
+    });
+    await interceptor.handleClientMessage(toolCall);
+
+    await vi.waitFor(() => expect(toUpstream).toHaveLength(1));
+    expect(toClient.some((m) => (m as { method?: string }).method === "elicitation/create")).toBe(
+      false,
+    );
+  });
+
   it("rejects a malformed tools/call with a missing name", async () => {
-    const { interceptor, toClient, toUpstream } = harness(gateReturning(view("approved")));
+    const { interceptor, toClient, toUpstream } = harness(makeGate());
     const bad: JSONRPCMessage = {
       jsonrpc: "2.0",
       id: 2,
@@ -133,7 +234,7 @@ describe("tools/call interceptor", () => {
   });
 
   it("does not intercept non-tools/call requests", async () => {
-    const { interceptor } = harness(gateReturning(view("approved")));
+    const { interceptor } = harness(makeGate());
     const other: JSONRPCMessage = {
       jsonrpc: "2.0",
       id: 3,
@@ -143,7 +244,7 @@ describe("tools/call interceptor", () => {
   });
 
   it("sanitizes tool descriptions in a tools/list response", async () => {
-    const { interceptor } = harness(gateReturning(view("approved")));
+    const { interceptor } = harness(makeGate());
     const list: JSONRPCMessage = {
       jsonrpc: "2.0",
       id: 4,

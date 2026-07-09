@@ -1,7 +1,12 @@
-import { ApprovalRequestView, type ApprovalRequestInput } from "@sentinel/shared";
+import {
+  ApprovalRequestView,
+  type ApprovalRequestInput,
+  type DecisionInput,
+} from "@sentinel/shared";
 
+import { decideApproval } from "./decide.js";
 import { GateApiError } from "./errors.js";
-import { requireApproval, type RequireOptions } from "./require.js";
+import { requireApproval, waitForApproval, type RequireOptions } from "./require.js";
 import { resumeApproval } from "./resume.js";
 
 export type FetchLike = typeof fetch;
@@ -20,6 +25,8 @@ export interface GateContext {
 
 export interface Gate {
   require(input: ApprovalRequestInput, options?: RequireOptions): Promise<ApprovalRequestView>;
+  wait(approvalId: string, options?: RequireOptions): Promise<ApprovalRequestView>;
+  decide(approvalId: string, input: DecisionInput): Promise<ApprovalRequestView>;
   resume(approvalId: string): Promise<ApprovalRequestView>;
 }
 
@@ -72,6 +79,8 @@ export function createGate(options: GateOptions): Gate {
 
   return {
     require: (input, opts) => requireApproval(ctx, input, opts),
+    wait: (approvalId, opts) => waitForApproval(ctx, approvalId, opts),
+    decide: (approvalId, input) => decideApproval(ctx, approvalId, input),
     resume: (approvalId) => resumeApproval(ctx, approvalId),
   };
 }

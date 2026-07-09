@@ -1,0 +1,40 @@
+import type { JSONRPCMessage, RequestId } from "@modelcontextprotocol/sdk/types.js";
+import type { ApprovalRequestView } from "@sentinel/shared";
+
+import { presentApproval } from "./present.js";
+
+export type ElicitAction = "accept" | "decline" | "cancel";
+
+export function clientSupportsElicitation(params: Record<string, unknown> | undefined): boolean {
+  const capabilities = params?.capabilities;
+  return (
+    typeof capabilities === "object" &&
+    capabilities !== null &&
+    "elicitation" in (capabilities as Record<string, unknown>)
+  );
+}
+
+export function elicitationCreate(id: RequestId, view: ApprovalRequestView): JSONRPCMessage {
+  return {
+    jsonrpc: "2.0",
+    id,
+    method: "elicitation/create",
+    params: {
+      message: presentApproval(view),
+      requestedSchema: { type: "object", properties: {} },
+    },
+  };
+}
+
+export function elicitAction(message: JSONRPCMessage): ElicitAction {
+  const m = message as { result?: { action?: unknown }; error?: unknown };
+  if (m.error !== undefined) return "cancel";
+  const action = m.result?.action;
+  return action === "accept" || action === "decline" ? action : "cancel";
+}
+
+export function elicitTimeoutMs(expiresAt: string | null): number | undefined {
+  if (!expiresAt) return undefined;
+  const ms = new Date(expiresAt).getTime() - Date.now();
+  return Number.isFinite(ms) && ms > 0 ? ms : undefined;
+}
