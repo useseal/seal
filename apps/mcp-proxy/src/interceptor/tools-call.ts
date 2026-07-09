@@ -45,6 +45,7 @@ interface JsonRpcRequest {
 
 const DENY_CODE = -32001;
 const INVALID_CODE = -32602;
+const MAX_ARGS_BYTES = 256 * 1024;
 
 function asRequest(message: JSONRPCMessage): JsonRpcRequest | undefined {
   const m = message as Partial<JsonRpcRequest>;
@@ -87,20 +88,21 @@ export function createToolsCallInterceptor(options: ToolsCallInterceptorOptions)
     const elicitId = `sentinel-elicit-${randomUUID()}`;
     return new Promise<ElicitAction>((resolve, reject) => {
       const timeoutMs = elicitTimeoutMs(view.expiresAt);
-      const timer =
-        timeoutMs !== undefined
-          ? setTimeout(() => {
-              pendingElicitations.delete(elicitId);
-              reject(new Error("Approval elicitation timed out"));
-            }, timeoutMs)
-          : undefined;
+      if (timeoutMs <= 0) {
+        reject(new Error("Approval already expired"));
+        return;
+      }
+      const timer = setTimeout(() => {
+        pendingElicitations.delete(elicitId);
+        reject(new Error("Approval elicitation timed out"));
+      }, timeoutMs);
       pendingElicitations.set(elicitId, (response) => {
-        if (timer) clearTimeout(timer);
+        clearTimeout(timer);
         pendingElicitations.delete(elicitId);
         resolve(elicitAction(response));
       });
       options.sendToClient(elicitationCreate(elicitId, view)).catch((error: unknown) => {
-        if (timer) clearTimeout(timer);
+        clearTimeout(timer);
         pendingElicitations.delete(elicitId);
         reject(error instanceof Error ? error : new Error(String(error)));
       });
@@ -197,6 +199,11 @@ export function createToolsCallInterceptor(options: ToolsCallInterceptorOptions)
         rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs)
           ? (rawArgs as Record<string, unknown>)
           : {};
+
+      if (Buffer.byteLength(JSON.stringify(args)) > MAX_ARGS_BYTES) {
+        respondError(request.id, INVALID_CODE, "tools/call arguments too large");
+        return Promise.resolve(true);
+      }
 
       void evaluate(message, request.id, name, args);
       return Promise.resolve(true);
