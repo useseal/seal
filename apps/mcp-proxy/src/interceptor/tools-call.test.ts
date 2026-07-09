@@ -88,6 +88,15 @@ describe("tools/call interceptor", () => {
     expect(toClient[0]).toMatchObject({ id: 1, error: { code: -32001 } });
   });
 
+  it("in hold mode fails closed when the gate resolves to a non-approved status", async () => {
+    const { interceptor, toClient, toUpstream } = harness(gateReturning(view("pending")));
+    await interceptor.handleClientMessage(toolCall);
+    await vi.waitFor(() => expect(toClient).toHaveLength(1));
+
+    expect(toUpstream).toHaveLength(0);
+    expect(toClient[0]).toMatchObject({ id: 1, error: { code: -32001 } });
+  });
+
   it("in pending mode returns a structured pending result with the approval id", async () => {
     const { interceptor, toClient, toUpstream } = harness(
       gateReturning(view("pending")),

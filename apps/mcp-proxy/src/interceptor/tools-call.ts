@@ -81,6 +81,10 @@ export function createToolsCallInterceptor(options: ToolsCallInterceptorOptions)
       }
 
       const view = await options.gate.require(input, { poll: true });
+      if (view.status !== "approved") {
+        respondError(id, DENY_CODE, `Approval not granted (${view.status})`);
+        return;
+      }
       await options.sendToUpstream(applyDecision(message, view));
     } catch (error) {
       respondError(id, DENY_CODE, error instanceof Error ? error.message : "Denied");
