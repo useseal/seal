@@ -1,10 +1,15 @@
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
-import type { ApprovalRequestView } from "@sentinel/shared";
+import type { ApprovalRequestView, JsonObject } from "@sentinel/shared";
 import { describe, expect, it, vi } from "vitest";
+
+import type { AsyncMode } from "../approval/async.js";
 
 import { createToolsCallInterceptor, type ApprovalGate } from "./tools-call.js";
 
-function view(status: ApprovalRequestView["status"]): ApprovalRequestView {
+function view(
+  status: ApprovalRequestView["status"],
+  editedPayload?: JsonObject,
+): ApprovalRequestView {
   return {
     id: "00000000-0000-0000-0000-000000000000",
     status,
@@ -12,6 +17,7 @@ function view(status: ApprovalRequestView["status"]): ApprovalRequestView {
     payload: {},
     createdAt: "2026-01-01T00:00:00.000Z",
     expiresAt: null,
+    ...(editedPayload !== undefined ? { editedPayload } : {}),
   };
 }
 
@@ -23,12 +29,13 @@ function gateThrowing(error: Error): ApprovalGate {
   return { require: () => Promise.reject(error) };
 }
 
-function harness(gate: ApprovalGate) {
+function harness(gate: ApprovalGate, asyncMode?: AsyncMode) {
   const toClient: JSONRPCMessage[] = [];
   const toUpstream: JSONRPCMessage[] = [];
   const interceptor = createToolsCallInterceptor({
     gate,
     policyKey: "wire-transfers",
+    ...(asyncMode !== undefined ? { asyncMode } : {}),
     sendToClient: (m) => {
       toClient.push(m);
       return Promise.resolve();
@@ -60,7 +67,19 @@ describe("tools/call interceptor", () => {
     expect(toClient).toHaveLength(0);
   });
 
-  it("denies a rejected call with an error and never calls the upstream", async () => {
+  it("relays the edited payload to the upstream on approve-with-edit", async () => {
+    const { interceptor, toUpstream } = harness(gateReturning(view("approved", { amount: 1 })));
+    await interceptor.handleClientMessage(toolCall);
+    await vi.waitFor(() => expect(toUpstream).toHaveLength(1));
+
+    expect(toUpstream[0]).toMatchObject({
+      id: 1,
+      method: "tools/call",
+      params: { name: "transfer", arguments: { amount: 1 } },
+    });
+  });
+
+  it("denies a rejected or expired call with an error and never calls the upstream", async () => {
     const { interceptor, toClient, toUpstream } = harness(gateThrowing(new Error("rejected")));
     await interceptor.handleClientMessage(toolCall);
     await vi.waitFor(() => expect(toClient).toHaveLength(1));
@@ -69,27 +88,24 @@ describe("tools/call interceptor", () => {
     expect(toClient[0]).toMatchObject({ id: 1, error: { code: -32001 } });
   });
 
-  it("holds a pending verdict as an approval-required response (async handoff stub)", async () => {
-    const { interceptor, toClient, toUpstream } = harness(gateReturning(view("pending")));
+  it("in pending mode returns a structured pending result with the approval id", async () => {
+    const { interceptor, toClient, toUpstream } = harness(
+      gateReturning(view("pending")),
+      "pending",
+    );
     await interceptor.handleClientMessage(toolCall);
     await vi.waitFor(() => expect(toClient).toHaveLength(1));
 
     expect(toUpstream).toHaveLength(0);
-    expect(toClient[0]).toMatchObject({ id: 1, error: { code: -32002 } });
-  });
-
-  it("invokes onRequireApproval when provided instead of the default response", async () => {
-    const onRequireApproval = vi.fn();
-    const interceptor = createToolsCallInterceptor({
-      gate: gateReturning(view("pending")),
-      policyKey: "k",
-      sendToClient: () => Promise.resolve(),
-      sendToUpstream: () => Promise.resolve(),
-      onError: () => {},
-      onRequireApproval,
+    expect(toClient[0]).toMatchObject({
+      id: 1,
+      result: {
+        isError: true,
+        structuredContent: {
+          sentinel: { status: "pending", approvalId: "00000000-0000-0000-0000-000000000000" },
+        },
+      },
     });
-    await interceptor.handleClientMessage(toolCall);
-    await vi.waitFor(() => expect(onRequireApproval).toHaveBeenCalledOnce());
   });
 
   it("rejects a malformed tools/call with a missing name", async () => {

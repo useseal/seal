@@ -1,6 +1,9 @@
 import type { JSONRPCMessage, RequestId } from "@modelcontextprotocol/sdk/types.js";
 import type { ApprovalRequestInput, ApprovalRequestView } from "@sentinel/shared";
 
+import { DEFAULT_ASYNC_MODE, pendingResult, type AsyncMode } from "../approval/async.js";
+import { applyDecision } from "../approval/resume.js";
+
 import { sanitizeToolsListResult } from "./sanitize.js";
 
 export interface ApprovalGate {
@@ -15,10 +18,10 @@ export interface Interceptor {
 export interface ToolsCallInterceptorOptions {
   gate: ApprovalGate;
   policyKey: string;
+  asyncMode?: AsyncMode;
   sendToClient: (message: JSONRPCMessage) => Promise<void>;
   sendToUpstream: (message: JSONRPCMessage) => Promise<void>;
   onError: (error: Error) => void;
-  onRequireApproval?: (message: JSONRPCMessage, view: ApprovalRequestView) => void;
 }
 
 interface JsonRpcRequest {
@@ -29,7 +32,6 @@ interface JsonRpcRequest {
 }
 
 const DENY_CODE = -32001;
-const PENDING_CODE = -32002;
 const INVALID_CODE = -32602;
 
 function asRequest(message: JSONRPCMessage): JsonRpcRequest | undefined {
@@ -49,6 +51,7 @@ function errorMessage(id: RequestId, code: number, message: string): JSONRPCMess
 
 export function createToolsCallInterceptor(options: ToolsCallInterceptorOptions): Interceptor {
   const pendingToolsList = new Set<RequestId>();
+  const asyncMode = options.asyncMode ?? DEFAULT_ASYNC_MODE;
 
   const respondError = (id: RequestId, code: number, message: string): void => {
     options.sendToClient(errorMessage(id, code, message)).catch(options.onError);
@@ -60,25 +63,25 @@ export function createToolsCallInterceptor(options: ToolsCallInterceptorOptions)
     name: string,
     args: Record<string, unknown>,
   ): Promise<void> => {
+    const input: ApprovalRequestInput = {
+      action: name,
+      payload: args as ApprovalRequestInput["payload"],
+      policyKey: options.policyKey,
+      context: { via: "mcp-proxy" },
+    };
     try {
-      const view = await options.gate.require(
-        {
-          action: name,
-          payload: args as ApprovalRequestInput["payload"],
-          policyKey: options.policyKey,
-          context: { via: "mcp-proxy" },
-        },
-        { poll: false },
-      );
-      if (view.status === "approved") {
-        await options.sendToUpstream(message);
+      if (asyncMode === "pending") {
+        const view = await options.gate.require(input, { poll: false });
+        if (view.status === "approved") {
+          await options.sendToUpstream(applyDecision(message, view));
+          return;
+        }
+        await options.sendToClient(pendingResult(id, view));
         return;
       }
-      if (options.onRequireApproval) {
-        options.onRequireApproval(message, view);
-        return;
-      }
-      respondError(id, PENDING_CODE, `Approval required (${view.id})`);
+
+      const view = await options.gate.require(input, { poll: true });
+      await options.sendToUpstream(applyDecision(message, view));
     } catch (error) {
       respondError(id, DENY_CODE, error instanceof Error ? error.message : "Denied");
     }
