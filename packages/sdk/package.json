@@ -1,10 +1,18 @@
 {
   "name": "@sentinel/sdk",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "type": "module",
   "description": "Client SDK for the Sentinel approval API: gate.require(), resume(), and verifyWebhook().",
-  "license": "MIT",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/matheusPavaneli/approval-as-an-api#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/matheusPavaneli/approval-as-an-api.git",
+    "directory": "packages/sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/matheusPavaneli/approval-as-an-api/issues"
+  },
   "keywords": [
     "approval",
     "human-in-the-loop",
@@ -24,17 +32,21 @@
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc -b",
     "test": "vitest run"
   },
-  "dependencies": {
-    "@sentinel/shared": "workspace:*"
-  },
   "devDependencies": {
+    "@sentinel/shared": "workspace:*",
     "tsup": "^8.3.5"
   }
 }
