@@ -1,10 +1,46 @@
 {
   "name": "@sentinel/mcp-proxy",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "type": "module",
+  "description": "Self-hostable MCP-native approval gateway: a transparent proxy that gates tools/call on the Sentinel approval engine.",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/matheusPavaneli/approval-as-an-api/tree/main/apps/mcp-proxy#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/matheusPavaneli/approval-as-an-api.git",
+    "directory": "apps/mcp-proxy"
+  },
+  "bugs": {
+    "url": "https://github.com/matheusPavaneli/approval-as-an-api/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "approval",
+    "human-in-the-loop",
+    "agent",
+    "gateway",
+    "sentinel"
+  ],
   "bin": {
     "sentinel-mcp-proxy": "dist/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "tsup",
@@ -14,11 +50,11 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
-    "@sentinel/sdk": "workspace:*",
-    "@sentinel/shared": "workspace:*",
     "jiti": "^2.4.2"
   },
   "devDependencies": {
+    "@sentinel/sdk": "workspace:*",
+    "@sentinel/shared": "workspace:*",
     "tsup": "^8.3.5"
   }
 }
