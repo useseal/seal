@@ -1,4 +1,4 @@
-import type { PolicyInput } from "@sentinel/shared";
+import type { PolicyInput } from "@seal/shared";
 import { describe, expect, it } from "vitest";
 
 import { globMatch, matchPolicy } from "./policy.match.js";

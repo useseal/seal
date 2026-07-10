@@ -1,5 +1,5 @@
 import type { JSONRPCMessage, RequestId } from "@modelcontextprotocol/sdk/types.js";
-import type { ApprovalRequestView } from "@sentinel/shared";
+import type { ApprovalRequestView } from "@seal/shared";
 
 export type AsyncMode = "hold" | "pending";
 
@@ -17,7 +17,7 @@ export function pendingResult(id: RequestId, view: ApprovalRequestView): JSONRPC
           text: `Approval pending (id ${view.id}). The call was not executed; resume once a decision is recorded.`,
         },
       ],
-      structuredContent: { sentinel: { status: "pending", approvalId: view.id } },
+      structuredContent: { seal: { status: "pending", approvalId: view.id } },
     },
   };
 }

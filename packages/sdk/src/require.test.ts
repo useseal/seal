@@ -1,4 +1,4 @@
-import type { ApprovalStatus } from "@sentinel/shared";
+import type { ApprovalStatus } from "@seal/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { createGate } from "./client.js";

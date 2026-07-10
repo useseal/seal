@@ -1,8 +1,8 @@
 {
-  "name": "@sentinel/mcp-proxy",
+  "name": "@seal/mcp-proxy",
   "version": "0.1.0",
   "type": "module",
-  "description": "Self-hostable MCP-native approval gateway: a transparent proxy that gates tools/call on the Sentinel approval engine.",
+  "description": "Self-hostable MCP-native approval gateway: a transparent proxy that gates tools/call on the Seal approval engine.",
   "license": "Apache-2.0",
   "homepage": "https://github.com/matheusPavaneli/approval-as-an-api/tree/main/apps/mcp-proxy#readme",
   "repository": {
@@ -20,10 +20,10 @@
     "human-in-the-loop",
     "agent",
     "gateway",
-    "sentinel"
+    "seal"
   ],
   "bin": {
-    "sentinel-mcp-proxy": "dist/index.js"
+    "seal-mcp-proxy": "dist/index.js"
   },
   "exports": {
     ".": {
@@ -53,8 +53,8 @@
     "jiti": "^2.4.2"
   },
   "devDependencies": {
-    "@sentinel/sdk": "workspace:*",
-    "@sentinel/shared": "workspace:*",
+    "@seal/sdk": "workspace:*",
+    "@seal/shared": "workspace:*",
     "tsup": "^8.3.5"
   }
 }

@@ -1,6 +1,6 @@
-# @sentinel/sdk
+# @seal/sdk
 
-Client SDK for the Sentinel approval API. Wrap a risky agent action in a human approval gate with a single call.
+Client SDK for the Seal approval API. Wrap a risky agent action in a human approval gate with a single call.
 
 - ESM + CJS, ships type declarations, tree-shakeable (`sideEffects: false`).
 - The `require`/`resume` path uses only `fetch` — runs on Node ≥18 and edge runtimes.
@@ -9,17 +9,17 @@ Client SDK for the Sentinel approval API. Wrap a risky agent action in a human a
 ## Install
 
 ```sh
-npm install @sentinel/sdk
+npm install @seal/sdk
 ```
 
 ## Gate an action
 
 ```ts
-import { createGate, ApprovalRejectedError } from "@sentinel/sdk";
+import { createGate, ApprovalRejectedError } from "@seal/sdk";
 
 const gate = createGate({
-  apiKey: process.env.SENTINEL_API_KEY!,
-  baseUrl: "https://api.sentinel.dev",
+  apiKey: process.env.SEAL_API_KEY!,
+  baseUrl: "https://api.seal.dev",
 });
 
 try {
@@ -65,7 +65,7 @@ When the agent needs a human's judgement as **information** — not a yes/no gat
 It resolves to the exact text the reviewer typed once they answer (in the dashboard or Slack).
 
 ```ts
-import { createGate, ApprovalRejectedError } from "@sentinel/sdk";
+import { createGate, ApprovalRejectedError } from "@seal/sdk";
 
 const { answer } = await gate.ask({
   question: "What's the customer's refund reason?",
@@ -87,12 +87,12 @@ const current = await gate.resume(approvalId);
 ## Verify a webhook
 
 ```ts
-import { verifyWebhook, WebhookVerificationError } from "@sentinel/sdk";
+import { verifyWebhook, WebhookVerificationError } from "@seal/sdk";
 
-app.post("/webhooks/sentinel", async (req, res) => {
+app.post("/webhooks/seal", async (req, res) => {
   const raw = await readRawBody(req);
   try {
-    const event = verifyWebhook(raw, req.headers, process.env.SENTINEL_WEBHOOK_SECRET!);
+    const event = verifyWebhook(raw, req.headers, process.env.SEAL_WEBHOOK_SECRET!);
     // event.type: "approval.approved" | "approval.rejected" | ...
   } catch (err) {
     if (err instanceof WebhookVerificationError) return res.status(400).end();

@@ -4,7 +4,7 @@ import type {
   PolicyResult,
   PolicyRuleTrace,
   PolicyVerdict,
-} from "@sentinel/shared";
+} from "@seal/shared";
 
 import { evaluateCondition } from "./policy.conditions.js";
 import { matchPolicy } from "./policy.match.js";

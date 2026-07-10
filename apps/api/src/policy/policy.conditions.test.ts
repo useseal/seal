@@ -1,4 +1,4 @@
-import type { ConditionOp, PolicyInput } from "@sentinel/shared";
+import type { ConditionOp, PolicyInput } from "@seal/shared";
 import { describe, expect, it } from "vitest";
 
 import { evaluateCondition, getByPath } from "./policy.conditions.js";

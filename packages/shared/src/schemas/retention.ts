@@ -3,7 +3,7 @@ import { z } from "zod";
 export const RETENTION_MIN_DAYS = 1;
 export const RETENTION_MAX_DAYS = 3650;
 
-export const RETENTION_REDACTED_MARKER = { "sentinel:redacted": true } as const;
+export const RETENTION_REDACTED_MARKER = { "seal:redacted": true } as const;
 
 export const RetentionInput = z.object({
   retentionDays: z.number().int().min(RETENTION_MIN_DAYS).max(RETENTION_MAX_DAYS).nullable(),

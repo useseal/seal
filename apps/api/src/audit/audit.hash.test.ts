@@ -1,4 +1,4 @@
-import type { JsonObject } from "@sentinel/shared";
+import type { JsonObject } from "@seal/shared";
 import { describe, expect, it } from "vitest";
 
 import {

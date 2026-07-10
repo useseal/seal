@@ -1,5 +1,5 @@
-import type { SentinelProxyConfigInput } from "@sentinel/shared";
+import type { SealProxyConfigInput } from "@seal/shared";
 
-export function defineConfig(config: SentinelProxyConfigInput): SentinelProxyConfigInput {
+export function defineConfig(config: SealProxyConfigInput): SealProxyConfigInput {
   return config;
 }

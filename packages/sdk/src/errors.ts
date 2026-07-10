@@ -1,4 +1,4 @@
-import type { ApprovalRequestView } from "@sentinel/shared";
+import type { ApprovalRequestView } from "@seal/shared";
 
 export class GateError extends Error {}
 

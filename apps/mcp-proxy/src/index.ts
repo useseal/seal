@@ -1,13 +1,13 @@
 import { fileURLToPath } from "node:url";
 
-import { createGate } from "@sentinel/sdk";
+import { createGate } from "@seal/sdk";
 
 import { findConfigPath, loadAndResolve, type ResolvedRun } from "./config/load.js";
 import { createHttpProxy } from "./server/http.js";
 import { runStdioProxy, type ProxyPolicy } from "./server/stdio.js";
 import type { UpstreamSpec } from "./transports/upstream.js";
 
-export const MCP_PROXY_PACKAGE = "@sentinel/mcp-proxy" as const;
+export const MCP_PROXY_PACKAGE = "@seal/mcp-proxy" as const;
 
 export { ProxySession, type ProxySessionOptions } from "./proxy/session.js";
 export { pump } from "./proxy/relay.js";
@@ -31,15 +31,15 @@ export {
 } from "./config/load.js";
 
 function asyncModeFromEnv(): "hold" | "pending" | undefined {
-  const mode = process.env.SENTINEL_ASYNC_MODE;
+  const mode = process.env.SEAL_ASYNC_MODE;
   if (mode === "hold" || mode === "pending") return mode;
   return undefined;
 }
 
 function policyFromEnv(): ProxyPolicy | undefined {
-  const baseUrl = process.env.SENTINEL_API_URL;
-  const apiKey = process.env.SENTINEL_API_KEY;
-  const policyKey = process.env.SENTINEL_POLICY_KEY;
+  const baseUrl = process.env.SEAL_API_URL;
+  const apiKey = process.env.SEAL_API_KEY;
+  const policyKey = process.env.SEAL_POLICY_KEY;
   if (!baseUrl || !apiKey || !policyKey) return undefined;
   const asyncMode = asyncModeFromEnv();
   return {
@@ -131,7 +131,7 @@ async function main(argv: readonly string[]): Promise<void> {
 
   if (!cli.spec) {
     throw new Error(
-      "Provide a sentinel.config.* file, or --upstream-url <url> / --upstream-command <cmd>",
+      "Provide a seal.config.* file, or --upstream-url <url> / --upstream-command <cmd>",
     );
   }
   await run(cli.spec, cli.port, policyFromEnv(), onError);

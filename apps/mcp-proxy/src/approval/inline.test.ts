@@ -36,8 +36,8 @@ describe("elicitAction", () => {
 });
 
 describe("isElicitId", () => {
-  it("matches only the sentinel elicitation namespace", () => {
-    expect(isElicitId("sentinel-elicit-abc")).toBe(true);
+  it("matches only the seal elicitation namespace", () => {
+    expect(isElicitId("seal-elicit-abc")).toBe(true);
     expect(isElicitId("other")).toBe(false);
     expect(isElicitId(42)).toBe(false);
   });

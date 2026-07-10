@@ -1,4 +1,4 @@
-# @sentinel/mcp-proxy
+# @seal/mcp-proxy
 
 MCP-native approval gateway. A transparent proxy between an MCP client and one upstream
 MCP server: it relays every method untouched — including the server→client requests
@@ -6,7 +6,7 @@ MCP server: it relays every method untouched — including the server→client r
 later phases can gate `tools/call` on the approval engine without changing the agent's code.
 
 **Phase 3.5 (this package): relay + `tools/call` gating + async fallback + inline elicitation
-approval + declarative `sentinel.config.ts`.**
+approval + declarative `seal.config.ts`.**
 
 ## What works today
 
@@ -27,7 +27,7 @@ approval + declarative `sentinel.config.ts`.**
   (Decision + AuditEvent) as a dashboard or Slack decision — one decision shape. Form mode requests
   **no** input fields, so no sensitive data is ever solicited (§7).
 - **Async approval fallback** (`approval/async.ts`) — when the client can't approve inline, the proxy
-  behaves per `SENTINEL_ASYNC_MODE`: **hold** (default) blocks the `tools/call` on the Phase 1
+  behaves per `SEAL_ASYNC_MODE`: **hold** (default) blocks the `tools/call` on the Phase 1
   long-poll until the decision lands (bounded by the policy `timeout_s`; expiry/reject → deny), then
   relays the approved (possibly edited) call upstream; **pending** returns a structured pending result
   with the approval id immediately so the agent can resume later via the SDK. No proxy-local state or
@@ -42,31 +42,31 @@ approval + declarative `sentinel.config.ts`.**
 
 ## Enabling policy gating
 
-Set the Sentinel API credentials; without them the proxy runs as a pure relay (no gating):
+Set the Seal API credentials; without them the proxy runs as a pure relay (no gating):
 
 ```sh
-export SENTINEL_API_URL=https://api.example.com
-export SENTINEL_API_KEY=sk_...          # scopes: approvals:write, approvals:decide (inline)
-export SENTINEL_POLICY_KEY=wire-transfers
-export SENTINEL_ASYNC_MODE=hold         # hold (default) | pending
+export SEAL_API_URL=https://api.example.com
+export SEAL_API_KEY=sk_...          # scopes: approvals:write, approvals:decide (inline)
+export SEAL_POLICY_KEY=wire-transfers
+export SEAL_ASYNC_MODE=hold         # hold (default) | pending
 ```
 
 Inline elicitation approval submits decisions to `POST /v1/approvals/:id/decision`, which requires
 the `approvals:decide` scope. Grant it only on keys used by a proxy that approves in-session; a
 create-only key (`approvals:write`) still works for the async fallback paths.
 
-## Declarative config (`sentinel.config.ts`)
+## Declarative config (`seal.config.ts`)
 
 Instead of the env/flag wiring, declare upstreams and their policy bindings in a typed config
 file at the working directory. `.ts`, `.mjs`, `.js`, `.cjs`, and `.json` are all supported.
 
 ```ts
-import { defineConfig } from "@sentinel/mcp-proxy";
+import { defineConfig } from "@seal/mcp-proxy";
 
 export default defineConfig({
-  sentinel: {
+  seal: {
     apiUrl: "https://api.example.com",
-    apiKeyEnv: "SENTINEL_API_KEY", // env var holding the key — never the key itself
+    apiKeyEnv: "SEAL_API_KEY", // env var holding the key — never the key itself
   },
   asyncMode: "hold", // hold (default) | pending
   upstreams: [
@@ -92,14 +92,14 @@ export default defineConfig({
 Run it (one process fronts one upstream; pick by name when the config declares several):
 
 ```sh
-sentinel-mcp-proxy                       # auto-discovers ./sentinel.config.* ; single upstream
-sentinel-mcp-proxy --upstream github     # select an upstream by name
-sentinel-mcp-proxy --config ./ci.config.ts --upstream payments --port 9000
+seal-mcp-proxy                       # auto-discovers ./seal.config.* ; single upstream
+seal-mcp-proxy --upstream github     # select an upstream by name
+seal-mcp-proxy --config ./ci.config.ts --upstream payments --port 9000
 ```
 
-**Precedence** (deterministic): an explicit `--config <path>` wins; otherwise a `sentinel.config.*`
+**Precedence** (deterministic): an explicit `--config <path>` wins; otherwise a `seal.config.*`
 discovered in the working directory is used; otherwise the proxy falls back to the legacy
-`SENTINEL_*` env + `--upstream-*` flags. When a config file is used, the env/flag path is ignored
+`SEAL_*` env + `--upstream-*` flags. When a config file is used, the env/flag path is ignored
 (except `--port`, which overrides the config `port`). A malformed config **fails to boot** with a
 specific error — it never starts in a permissive state.
 
@@ -114,16 +114,16 @@ never sourced from the calling agent. A missing referenced env var fails startup
 
 ```sh
 # stdio client-facing (the client launches the proxy), stdio upstream
-sentinel-mcp-proxy --upstream-command node --upstream-arg ./my-mcp-server.js
+seal-mcp-proxy --upstream-command node --upstream-arg ./my-mcp-server.js
 
 # HTTP upstream
-sentinel-mcp-proxy --upstream-url http://localhost:8080/mcp
+seal-mcp-proxy --upstream-url http://localhost:8080/mcp
 
 # Streamable HTTP client-facing on :9000
-sentinel-mcp-proxy --port 9000 --upstream-url http://localhost:8080/mcp
+seal-mcp-proxy --port 9000 --upstream-url http://localhost:8080/mcp
 ```
 
-The flags above are the legacy fallback; prefer `sentinel.config.ts` (above) for real deployments.
+The flags above are the legacy fallback; prefer `seal.config.ts` (above) for real deployments.
 
 ## Known refinements (tracked for 3.2+)
 

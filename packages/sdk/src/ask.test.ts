@@ -1,4 +1,4 @@
-import type { ApprovalStatus } from "@sentinel/shared";
+import type { ApprovalStatus } from "@seal/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { createGate } from "./client.js";
@@ -10,7 +10,7 @@ function view(status: ApprovalStatus, extra: Record<string, unknown> = {}) {
   return {
     id: ID,
     status,
-    action: "sentinel.ask",
+    action: "seal.ask",
     payload: { question: "What's the refund reason?" },
     createdAt: new Date().toISOString(),
     expiresAt: null,
@@ -32,7 +32,7 @@ function gateWith(fetchMock: typeof fetch) {
 const input = { question: "What's the refund reason?", policyKey: "asks" };
 
 describe("gate.ask", () => {
-  it("posts a sentinel.ask request carrying the question as payload", async () => {
+  it("posts a seal.ask request carrying the question as payload", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(res(view("approved", { feedback: "Duplicate charge." })));
@@ -47,7 +47,7 @@ describe("gate.ask", () => {
       payload: { question: string };
       policyKey: string;
     };
-    expect(body.action).toBe("sentinel.ask");
+    expect(body.action).toBe("seal.ask");
     expect(body.payload.question).toBe("What's the refund reason?");
     expect(body.policyKey).toBe("asks");
   });

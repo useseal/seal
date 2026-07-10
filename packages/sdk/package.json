@@ -1,8 +1,8 @@
 {
-  "name": "@sentinel/sdk",
+  "name": "@seal/sdk",
   "version": "0.1.0",
   "type": "module",
-  "description": "Client SDK for the Sentinel approval API: gate.require(), resume(), and verifyWebhook().",
+  "description": "Client SDK for the Seal approval API: gate.require(), resume(), and verifyWebhook().",
   "license": "Apache-2.0",
   "homepage": "https://github.com/matheusPavaneli/approval-as-an-api#readme",
   "repository": {
@@ -18,7 +18,7 @@
     "human-in-the-loop",
     "agent",
     "webhook",
-    "sentinel"
+    "seal"
   ],
   "sideEffects": false,
   "exports": {
@@ -46,7 +46,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@sentinel/shared": "workspace:*",
+    "@seal/shared": "workspace:*",
     "tsup": "^8.3.5"
   }
 }
