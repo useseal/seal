@@ -41,17 +41,17 @@ export const ProxyUpstreamConfig = z.discriminatedUnion("transport", [
 ]);
 export type ProxyUpstreamConfig = z.infer<typeof ProxyUpstreamConfig>;
 
-export const SentinelProxyConfig = z.object({
-  sentinel: z.object({
+export const SealProxyConfig = z.object({
+  seal: z.object({
     apiUrl: z.string().url(),
-    apiKeyEnv: z.string().min(1).default("SENTINEL_API_KEY"),
+    apiKeyEnv: z.string().min(1).default("SEAL_API_KEY"),
   }),
   asyncMode: ProxyAsyncMode.optional(),
   port: z.number().int().min(1).max(65535).optional(),
   upstreams: z.array(ProxyUpstreamConfig).min(1),
 });
-export type SentinelProxyConfig = z.infer<typeof SentinelProxyConfig>;
-export type SentinelProxyConfigInput = z.input<typeof SentinelProxyConfig>;
+export type SealProxyConfig = z.infer<typeof SealProxyConfig>;
+export type SealProxyConfigInput = z.input<typeof SealProxyConfig>;
 
 export const ProxyUpstreamInput = z.object({
   name: z.string().trim().min(1).max(120),

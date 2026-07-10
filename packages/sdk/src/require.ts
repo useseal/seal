@@ -1,4 +1,4 @@
-import type { ApprovalRequestInput, ApprovalRequestView } from "@sentinel/shared";
+import type { ApprovalRequestInput, ApprovalRequestView } from "@seal/shared";
 
 import { gateFetch, type GateContext } from "./client.js";
 import { ApprovalExpiredError, ApprovalPendingError, ApprovalRejectedError } from "./errors.js";

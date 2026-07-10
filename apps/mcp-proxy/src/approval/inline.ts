@@ -1,11 +1,11 @@
 import type { JSONRPCMessage, RequestId } from "@modelcontextprotocol/sdk/types.js";
-import type { ApprovalRequestView } from "@sentinel/shared";
+import type { ApprovalRequestView } from "@seal/shared";
 
 import { presentApproval } from "./present.js";
 
 export type ElicitAction = "accept" | "decline" | "cancel";
 
-export const ELICIT_ID_PREFIX = "sentinel-elicit-";
+export const ELICIT_ID_PREFIX = "seal-elicit-";
 
 export function isElicitId(id: unknown): boolean {
   return typeof id === "string" && id.startsWith(ELICIT_ID_PREFIX);

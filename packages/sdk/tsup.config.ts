@@ -5,7 +5,7 @@ export default defineConfig({
   format: ["esm", "cjs"],
   dts: { tsconfig: "tsconfig.build.json" },
   tsconfig: "tsconfig.build.json",
-  noExternal: ["@sentinel/shared"],
+  noExternal: ["@seal/shared"],
   clean: true,
   sourcemap: true,
   target: "es2022",

@@ -32,7 +32,7 @@ export const ApprovalRequestView = z.object({
 });
 export type ApprovalRequestView = z.infer<typeof ApprovalRequestView>;
 
-export const ASK_ACTION = "sentinel.ask" as const;
+export const ASK_ACTION = "seal.ask" as const;
 export const ASK_QUESTION_MAX = 2000;
 export const ASK_ANSWER_MAX = 5000;
 

@@ -1,5 +1,5 @@
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
-import type { ApprovalRequestView } from "@sentinel/shared";
+import type { ApprovalRequestView } from "@seal/shared";
 
 export function applyDecision(message: JSONRPCMessage, view: ApprovalRequestView): JSONRPCMessage {
   if (!view.editedPayload) return message;

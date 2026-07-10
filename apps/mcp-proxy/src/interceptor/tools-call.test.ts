@@ -1,5 +1,5 @@
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
-import type { ApprovalRequestView, DecisionInput, JsonObject } from "@sentinel/shared";
+import type { ApprovalRequestView, DecisionInput, JsonObject } from "@seal/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import type { AsyncMode } from "../approval/async.js";
@@ -148,7 +148,7 @@ describe("tools/call interceptor", () => {
       result: {
         isError: true,
         structuredContent: {
-          sentinel: { status: "pending", approvalId: "00000000-0000-0000-0000-000000000000" },
+          seal: { status: "pending", approvalId: "00000000-0000-0000-0000-000000000000" },
         },
       },
     });
@@ -222,7 +222,7 @@ describe("tools/call interceptor", () => {
     const { interceptor, toUpstream } = harness(makeGate());
     const stray: JSONRPCMessage = {
       jsonrpc: "2.0",
-      id: "sentinel-elicit-late",
+      id: "seal-elicit-late",
       result: { action: "accept" },
     };
     expect(await interceptor.handleClientMessage(stray)).toBe(true);

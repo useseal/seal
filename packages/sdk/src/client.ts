@@ -3,7 +3,7 @@ import {
   type ApprovalRequestInput,
   type AskInput,
   type DecisionInput,
-} from "@sentinel/shared";
+} from "@seal/shared";
 
 import { askHuman, type AskResult } from "./ask.js";
 import { decideApproval } from "./decide.js";

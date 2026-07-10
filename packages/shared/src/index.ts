@@ -1,4 +1,4 @@
-export const SHARED_PACKAGE = "@sentinel/shared" as const;
+export const SHARED_PACKAGE = "@seal/shared" as const;
 
 export * from "./result.js";
 export * from "./errors.js";

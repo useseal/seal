@@ -6,7 +6,7 @@ describe("isAskAction", () => {
   it("recognizes only the reserved ask action", () => {
     expect(isAskAction(ASK_ACTION)).toBe(true);
     expect(isAskAction("payments.transfer")).toBe(false);
-    expect(isAskAction("sentinel.ask.other")).toBe(false);
+    expect(isAskAction("seal.ask.other")).toBe(false);
   });
 });
 

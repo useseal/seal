@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest in improving Sentinel's open-source SDK and MCP proxy.
+Thanks for your interest in improving Seal's open-source SDK and MCP proxy.
 
 ## Development setup
 
@@ -30,7 +30,7 @@ apps and are not part of the OSS release.
 
 ## Releases
 
-`@sentinel/sdk` and `@sentinel/mcp-proxy` are published from the
+`@seal/sdk` and `@seal/mcp-proxy` are published from the
 [`Release` workflow](./.github/workflows/release.yml), triggered by pushing a
 semver tag (`vX.Y.Z`). Bump the `version` in both `packages/sdk/package.json`
 and `apps/mcp-proxy/package.json`, tag the release, and CI runs

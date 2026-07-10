@@ -2,26 +2,26 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { SentinelProxyConfig, type SentinelProxyConfig as Config } from "@sentinel/shared";
+import { SealProxyConfig, type SealProxyConfig as Config } from "@seal/shared";
 import { describe, expect, it } from "vitest";
 
 import { findConfigPath, loadProxyConfig, resolveRun } from "./load.js";
 
 function parse(raw: unknown): Config {
-  const p = SentinelProxyConfig.safeParse(raw);
+  const p = SealProxyConfig.safeParse(raw);
   if (!p.success) throw new Error("fixture invalid");
   return p.data;
 }
 
 const stdioConfig = (): Config =>
   parse({
-    sentinel: { apiUrl: "https://api.example.com", apiKeyEnv: "SENTINEL_KEY" },
+    seal: { apiUrl: "https://api.example.com", apiKeyEnv: "SEAL_KEY" },
     upstreams: [{ name: "git", transport: "stdio", command: "git-mcp", policyKey: "default" }],
   });
 
 describe("resolveRun", () => {
   it("resolves a single stdio upstream with the api key from env", () => {
-    const res = resolveRun(stdioConfig(), undefined, { SENTINEL_KEY: "sk_live" });
+    const res = resolveRun(stdioConfig(), undefined, { SEAL_KEY: "sk_live" });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.value.spec.transport).toBe("stdio");
@@ -38,7 +38,7 @@ describe("resolveRun", () => {
 
   it("fails closed when a passthrough env var is missing", () => {
     const config = parse({
-      sentinel: { apiUrl: "https://api.example.com", apiKeyEnv: "SENTINEL_KEY" },
+      seal: { apiUrl: "https://api.example.com", apiKeyEnv: "SEAL_KEY" },
       upstreams: [
         {
           name: "git",
@@ -49,13 +49,13 @@ describe("resolveRun", () => {
         },
       ],
     });
-    const res = resolveRun(config, undefined, { SENTINEL_KEY: "sk_live" });
+    const res = resolveRun(config, undefined, { SEAL_KEY: "sk_live" });
     expect(res.ok).toBe(false);
   });
 
   it("forwards passthrough env when present", () => {
     const config = parse({
-      sentinel: { apiUrl: "https://api.example.com", apiKeyEnv: "SENTINEL_KEY" },
+      seal: { apiUrl: "https://api.example.com", apiKeyEnv: "SEAL_KEY" },
       upstreams: [
         {
           name: "git",
@@ -66,7 +66,7 @@ describe("resolveRun", () => {
         },
       ],
     });
-    const res = resolveRun(config, undefined, { SENTINEL_KEY: "sk", GITHUB_TOKEN: "ght" });
+    const res = resolveRun(config, undefined, { SEAL_KEY: "sk", GITHUB_TOKEN: "ght" });
     expect(res.ok).toBe(true);
     if (!res.ok || res.value.spec.transport !== "stdio") return;
     expect(res.value.spec.env).toEqual({ GITHUB_TOKEN: "ght" });
@@ -74,7 +74,7 @@ describe("resolveRun", () => {
 
   const httpAuthConfig = (): Config =>
     parse({
-      sentinel: { apiUrl: "https://api.example.com", apiKeyEnv: "SENTINEL_KEY" },
+      seal: { apiUrl: "https://api.example.com", apiKeyEnv: "SEAL_KEY" },
       upstreams: [
         {
           name: "api",
@@ -87,13 +87,13 @@ describe("resolveRun", () => {
     });
 
   it("fails closed for http upstream auth env missing", () => {
-    const res = resolveRun(httpAuthConfig(), undefined, { SENTINEL_KEY: "sk" });
+    const res = resolveRun(httpAuthConfig(), undefined, { SEAL_KEY: "sk" });
     expect(res.ok).toBe(false);
   });
 
   it("attaches the resolved auth header to the http spec", () => {
     const res = resolveRun(httpAuthConfig(), undefined, {
-      SENTINEL_KEY: "sk",
+      SEAL_KEY: "sk",
       UPSTREAM_TOKEN: "Bearer xyz",
     });
     expect(res.ok).toBe(true);
@@ -103,39 +103,39 @@ describe("resolveRun", () => {
 
   it("requires an explicit name when multiple upstreams exist", () => {
     const config = parse({
-      sentinel: { apiUrl: "https://api.example.com", apiKeyEnv: "SENTINEL_KEY" },
+      seal: { apiUrl: "https://api.example.com", apiKeyEnv: "SEAL_KEY" },
       upstreams: [
         { name: "a", transport: "stdio", command: "a", policyKey: "p" },
         { name: "b", transport: "stdio", command: "b", policyKey: "p" },
       ],
     });
-    expect(resolveRun(config, undefined, { SENTINEL_KEY: "sk" }).ok).toBe(false);
-    expect(resolveRun(config, "b", { SENTINEL_KEY: "sk" }).ok).toBe(true);
-    expect(resolveRun(config, "missing", { SENTINEL_KEY: "sk" }).ok).toBe(false);
+    expect(resolveRun(config, undefined, { SEAL_KEY: "sk" }).ok).toBe(false);
+    expect(resolveRun(config, "b", { SEAL_KEY: "sk" }).ok).toBe(true);
+    expect(resolveRun(config, "missing", { SEAL_KEY: "sk" }).ok).toBe(false);
   });
 });
 
 describe("loadProxyConfig", () => {
   it("loads and validates a json config", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "sentinel-cfg-"));
-    const path = join(dir, "sentinel.config.json");
+    const dir = await mkdtemp(join(tmpdir(), "seal-cfg-"));
+    const path = join(dir, "seal.config.json");
     await writeFile(
       path,
       JSON.stringify({
-        sentinel: { apiUrl: "https://api.example.com" },
+        seal: { apiUrl: "https://api.example.com" },
         upstreams: [{ name: "git", transport: "stdio", command: "git-mcp", policyKey: "default" }],
       }),
     );
     const res = await loadProxyConfig(path);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.value.sentinel.apiKeyEnv).toBe("SENTINEL_API_KEY");
+    expect(res.value.seal.apiKeyEnv).toBe("SEAL_API_KEY");
     expect(await findConfigPath(dir)).toBe(path);
   });
 
   it("fails closed on a malformed json config", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "sentinel-cfg-"));
-    const path = join(dir, "sentinel.config.json");
+    const dir = await mkdtemp(join(tmpdir(), "seal-cfg-"));
+    const path = join(dir, "seal.config.json");
     await writeFile(path, JSON.stringify({ upstreams: [] }));
     const res = await loadProxyConfig(path);
     expect(res.ok).toBe(false);

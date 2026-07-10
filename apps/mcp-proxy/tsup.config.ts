@@ -5,7 +5,7 @@ export default defineConfig({
   format: ["esm"],
   dts: { tsconfig: "tsconfig.build.json" },
   tsconfig: "tsconfig.build.json",
-  noExternal: ["@sentinel/sdk", "@sentinel/shared"],
+  noExternal: ["@seal/sdk", "@seal/shared"],
   banner: { js: "#!/usr/bin/env node" },
   clean: true,
   sourcemap: true,

@@ -4,7 +4,7 @@ import {
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_TIMESTAMP_HEADER,
   type VerifyOptions,
-} from "@sentinel/shared";
+} from "@seal/shared";
 
 import { WebhookVerificationError } from "./errors.js";
 

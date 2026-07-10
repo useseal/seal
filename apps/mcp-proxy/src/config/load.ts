@@ -2,28 +2,28 @@ import { access, readFile } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { createGate } from "@sentinel/sdk";
+import { createGate } from "@seal/sdk";
 import {
   err,
   ok,
-  SentinelProxyConfig,
+  SealProxyConfig,
   validationError,
   type DomainError,
   type ProxyUpstreamConfig,
   type Result,
-  type SentinelProxyConfig as SentinelProxyConfigType,
-} from "@sentinel/shared";
+  type SealProxyConfig as SealProxyConfigType,
+} from "@seal/shared";
 
 import type { ProxyPolicy } from "../server/stdio.js";
 import type { UpstreamSpec } from "../transports/upstream.js";
 
 const CONFIG_BASENAMES = [
-  "sentinel.config.ts",
-  "sentinel.config.mts",
-  "sentinel.config.mjs",
-  "sentinel.config.js",
-  "sentinel.config.cjs",
-  "sentinel.config.json",
+  "seal.config.ts",
+  "seal.config.mts",
+  "seal.config.mjs",
+  "seal.config.js",
+  "seal.config.cjs",
+  "seal.config.json",
 ] as const;
 
 export interface ResolvedRun {
@@ -65,7 +65,7 @@ async function importRawConfig(path: string): Promise<unknown> {
 
 export async function loadProxyConfig(
   path: string,
-): Promise<Result<SentinelProxyConfigType, DomainError>> {
+): Promise<Result<SealProxyConfigType, DomainError>> {
   let raw: unknown;
   try {
     raw = await importRawConfig(path);
@@ -74,7 +74,7 @@ export async function loadProxyConfig(
     return err(validationError(`Failed to load config at ${path}: ${message}`));
   }
 
-  const parsed = SentinelProxyConfig.safeParse(raw);
+  const parsed = SealProxyConfig.safeParse(raw);
   if (!parsed.success) {
     return err(validationError(`Invalid config at ${path}`, parsed.error.issues));
   }
@@ -120,7 +120,7 @@ function buildSpec(
 }
 
 export function resolveRun(
-  config: SentinelProxyConfigType,
+  config: SealProxyConfigType,
   upstreamName: string | undefined,
   env: NodeJS.ProcessEnv = process.env,
 ): Result<ResolvedRun, DomainError> {
@@ -139,16 +139,16 @@ export function resolveRun(
     );
   }
 
-  const apiKey = env[config.sentinel.apiKeyEnv];
+  const apiKey = env[config.seal.apiKeyEnv];
   if (!apiKey) {
-    return err(validationError(`Missing env var ${config.sentinel.apiKeyEnv} (Sentinel API key)`));
+    return err(validationError(`Missing env var ${config.seal.apiKeyEnv} (seal API key)`));
   }
 
   const spec = buildSpec(upstream, env);
   if (!spec.ok) return spec;
 
   const policy: ProxyPolicy = {
-    gate: createGate({ baseUrl: config.sentinel.apiUrl, apiKey }),
+    gate: createGate({ baseUrl: config.seal.apiUrl, apiKey }),
     policyKey: upstream.policyKey,
     ...(config.asyncMode !== undefined ? { asyncMode: config.asyncMode } : {}),
   };

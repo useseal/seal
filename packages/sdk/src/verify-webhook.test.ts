@@ -1,4 +1,4 @@
-import { signPayload, WEBHOOK_SIGNATURE_HEADER, WEBHOOK_TIMESTAMP_HEADER } from "@sentinel/shared";
+import { signPayload, WEBHOOK_SIGNATURE_HEADER, WEBHOOK_TIMESTAMP_HEADER } from "@seal/shared";
 import { describe, expect, it } from "vitest";
 
 import { WebhookVerificationError } from "./errors.js";

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { JSONRPCMessage, RequestId } from "@modelcontextprotocol/sdk/types.js";
-import type { ApprovalRequestInput, ApprovalRequestView, DecisionInput } from "@sentinel/shared";
+import type { ApprovalRequestInput, ApprovalRequestView, DecisionInput } from "@seal/shared";
 
 import { DEFAULT_ASYNC_MODE, pendingResult, type AsyncMode } from "../approval/async.js";
 import {
@@ -88,7 +88,7 @@ export function createToolsCallInterceptor(options: ToolsCallInterceptorOptions)
     view: ApprovalRequestView,
     relatedRequestId: RequestId,
   ): Promise<ElicitAction> => {
-    const elicitId = `sentinel-elicit-${randomUUID()}`;
+    const elicitId = `seal-elicit-${randomUUID()}`;
     return new Promise<ElicitAction>((resolve, reject) => {
       const timeoutMs = elicitTimeoutMs(view.expiresAt);
       if (timeoutMs <= 0) {
