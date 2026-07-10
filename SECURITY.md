@@ -5,7 +5,7 @@
 Please report security vulnerabilities privately. **Do not open a public issue
 for a security report.**
 
-Email **security@sentinel.dev** (or, until that inbox is live, open a private
+Email **security@seal.dev** (or, until that inbox is live, open a private
 GitHub Security Advisory on this repository). Include:
 
 - a description of the issue and its impact,
@@ -20,8 +20,8 @@ fix before any public disclosure.
 
 The open-source artifacts in this repository:
 
-- `@sentinel/sdk` — the client SDK,
-- `@sentinel/mcp-proxy` — the self-hostable MCP approval gateway.
+- `@seal/sdk` — the client SDK,
+- `@seal/mcp-proxy` — the self-hostable MCP approval gateway.
 
 The hosted cloud service (dashboard/API) is out of scope for this file; report
 issues affecting the hosted product to the same address.
@@ -35,5 +35,5 @@ package receives security fixes.
 
 The proxy resolves upstream credentials from its own server-side environment
 (`envPassthrough`, `auth.valueEnv`) and never from the calling agent. Never
-commit secrets to a `sentinel.config.*` file — reference environment variables
+commit secrets to a `seal.config.*` file — reference environment variables
 by name instead.
