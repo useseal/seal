@@ -11,15 +11,25 @@ export interface PlanFeatures {
   readonly sla: boolean;
 }
 
+export type BillingInterval = "monthly" | "annual";
+export const billingIntervals: readonly BillingInterval[] = ["monthly", "annual"] as const;
+
 export interface PlanMeta {
   readonly id: Plan;
   readonly label: string;
   readonly monthlyPriceUsd: number | null;
+  /** Per-year price when billed annually (≈ 2 months free vs monthly). `null` = no annual option. */
+  readonly annualPriceUsd: number | null;
   readonly includedApprovals: number | null;
   readonly overagePer1kUsd: number | null;
   readonly maxReviewers: number | null;
   readonly auditRetentionDays: number | null;
   readonly features: PlanFeatures;
+}
+
+/** True if the plan can be self-served through Stripe checkout (has a real price). */
+export function isPurchasable(plan: Plan): boolean {
+  return plan === "pro" || plan === "team";
 }
 
 const NO_FEATURES: PlanFeatures = {
@@ -38,6 +48,7 @@ export const PLANS: Record<Plan, PlanMeta> = {
     id: "free",
     label: "Free",
     monthlyPriceUsd: 0,
+    annualPriceUsd: null,
     includedApprovals: 1000,
     overagePer1kUsd: null,
     maxReviewers: 1,
@@ -48,6 +59,7 @@ export const PLANS: Record<Plan, PlanMeta> = {
     id: "pro",
     label: "Pro",
     monthlyPriceUsd: 49,
+    annualPriceUsd: 490,
     includedApprovals: 10_000,
     overagePer1kUsd: 5,
     maxReviewers: null,
@@ -58,6 +70,7 @@ export const PLANS: Record<Plan, PlanMeta> = {
     id: "team",
     label: "Team",
     monthlyPriceUsd: 249,
+    annualPriceUsd: 2490,
     includedApprovals: 50_000,
     overagePer1kUsd: 4,
     maxReviewers: null,
@@ -75,6 +88,7 @@ export const PLANS: Record<Plan, PlanMeta> = {
     id: "enterprise",
     label: "Enterprise",
     monthlyPriceUsd: null,
+    annualPriceUsd: null,
     includedApprovals: null,
     overagePer1kUsd: null,
     maxReviewers: null,
