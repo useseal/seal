@@ -24,15 +24,21 @@
   --p-cyan-500: #17c4c0;
   --p-cyan-600: #0e9ca3;
   --p-cyan-700: #0b7d84;
+  --p-cyan-800: #095f66;
 
   --p-green-400: #34d399;
   --p-green-600: #0e9f6e;
+  --p-green-800: #03543f;
   --p-red-400: #f87171;
   --p-red-600: #dc2626;
+  --p-red-800: #991b1b;
   --p-amber-400: #fbbf24;
   --p-amber-600: #b45309;
+  --p-amber-800: #78350f;
   --p-orange-400: #fb923c;
   --p-orange-600: #ea580c;
+  --p-orange-800: #9a3412;
+  --p-slate-300: #4a5560;
   --p-slate-400: #64707c;
   --p-slate-500: #7c8894;
 
@@ -88,25 +94,31 @@
 
   --text: var(--p-ink-800);
   --text-dim: var(--p-ink-600);
-  --text-faint: var(--p-ink-400);
+  --text-faint: var(--p-slate-500);
   --text-on-brand: var(--p-ink-000);
 
   --brand: var(--p-cyan-400);
   --brand-hover: var(--p-cyan-300);
   --brand-deep: var(--p-cyan-600);
   --brand-quiet: color-mix(in oklab, var(--p-cyan-400) 14%, transparent);
+  --brand-ink: var(--p-cyan-400);
   --focus-ring: var(--p-cyan-400);
 
   --approve: var(--p-green-400);
   --approve-quiet: color-mix(in oklab, var(--p-green-400) 15%, transparent);
+  --approve-ink: var(--p-green-400);
   --reject: var(--p-red-400);
   --reject-quiet: color-mix(in oklab, var(--p-red-400) 15%, transparent);
+  --reject-ink: var(--p-red-400);
   --pending: var(--p-amber-400);
   --pending-quiet: color-mix(in oklab, var(--p-amber-400) 15%, transparent);
+  --pending-ink: var(--p-amber-400);
   --escalated: var(--p-orange-400);
   --escalated-quiet: color-mix(in oklab, var(--p-orange-400) 16%, transparent);
+  --escalated-ink: var(--p-orange-400);
   --expired: var(--p-slate-400);
   --expired-quiet: color-mix(in oklab, var(--p-slate-400) 18%, transparent);
+  --expired-ink: var(--p-ink-500);
 
   --grid-line: color-mix(in oklab, var(--hairline) 55%, transparent);
   --shadow-panel: 0 1px 0 0 color-mix(in oklab, var(--p-black) 60%, transparent);
@@ -129,26 +141,32 @@
   --hairline-strong: #c8ced6;
 
   --text: var(--p-ink-000);
-  --text-dim: #4a5560;
-  --text-faint: var(--p-slate-500);
+  --text-dim: var(--p-slate-300);
+  --text-faint: var(--p-ink-400);
   --text-on-brand: var(--p-paper-000);
 
-  --brand: var(--p-cyan-600);
-  --brand-hover: var(--p-cyan-700);
-  --brand-deep: var(--p-cyan-700);
-  --brand-quiet: color-mix(in oklab, var(--p-cyan-600) 12%, transparent);
-  --focus-ring: var(--p-cyan-600);
+  --brand: var(--p-cyan-700);
+  --brand-hover: var(--p-cyan-800);
+  --brand-deep: var(--p-cyan-800);
+  --brand-quiet: color-mix(in oklab, var(--p-cyan-700) 12%, transparent);
+  --brand-ink: var(--p-cyan-800);
+  --focus-ring: var(--p-cyan-700);
 
   --approve: var(--p-green-600);
   --approve-quiet: color-mix(in oklab, var(--p-green-600) 12%, transparent);
+  --approve-ink: var(--p-green-800);
   --reject: var(--p-red-600);
   --reject-quiet: color-mix(in oklab, var(--p-red-600) 12%, transparent);
+  --reject-ink: var(--p-red-800);
   --pending: var(--p-amber-600);
   --pending-quiet: color-mix(in oklab, var(--p-amber-600) 12%, transparent);
+  --pending-ink: var(--p-amber-800);
   --escalated: var(--p-orange-600);
   --escalated-quiet: color-mix(in oklab, var(--p-orange-600) 12%, transparent);
+  --escalated-ink: var(--p-orange-800);
   --expired: var(--p-slate-500);
   --expired-quiet: color-mix(in oklab, var(--p-slate-500) 14%, transparent);
+  --expired-ink: var(--p-slate-300);
 
   --grid-line: color-mix(in oklab, var(--hairline) 70%, transparent);
   --shadow-panel: 0 1px 2px 0 color-mix(in oklab, #64707c 22%, transparent);
@@ -171,29 +189,42 @@
     --hairline-strong: #c8ced6;
 
     --text: var(--p-ink-000);
-    --text-dim: #4a5560;
-    --text-faint: var(--p-slate-500);
+    --text-dim: var(--p-slate-300);
+    --text-faint: var(--p-ink-400);
     --text-on-brand: var(--p-paper-000);
 
-    --brand: var(--p-cyan-600);
-    --brand-hover: var(--p-cyan-700);
-    --brand-deep: var(--p-cyan-700);
-    --brand-quiet: color-mix(in oklab, var(--p-cyan-600) 12%, transparent);
-    --focus-ring: var(--p-cyan-600);
+    --brand: var(--p-cyan-700);
+    --brand-hover: var(--p-cyan-800);
+    --brand-deep: var(--p-cyan-800);
+    --brand-quiet: color-mix(in oklab, var(--p-cyan-700) 12%, transparent);
+    --brand-ink: var(--p-cyan-800);
+    --focus-ring: var(--p-cyan-700);
 
     --approve: var(--p-green-600);
     --approve-quiet: color-mix(in oklab, var(--p-green-600) 12%, transparent);
+    --approve-ink: var(--p-green-800);
     --reject: var(--p-red-600);
     --reject-quiet: color-mix(in oklab, var(--p-red-600) 12%, transparent);
+    --reject-ink: var(--p-red-800);
     --pending: var(--p-amber-600);
     --pending-quiet: color-mix(in oklab, var(--p-amber-600) 12%, transparent);
+    --pending-ink: var(--p-amber-800);
     --escalated: var(--p-orange-600);
     --escalated-quiet: color-mix(in oklab, var(--p-orange-600) 12%, transparent);
+    --escalated-ink: var(--p-orange-800);
     --expired: var(--p-slate-500);
     --expired-quiet: color-mix(in oklab, var(--p-slate-500) 14%, transparent);
+    --expired-ink: var(--p-slate-300);
 
     --grid-line: color-mix(in oklab, var(--hairline) 70%, transparent);
     --shadow-panel: 0 1px 2px 0 color-mix(in oklab, #64707c 22%, transparent);
+    --elev-1:
+      0 1px 2px color-mix(in oklab, #64707c 20%, transparent),
+      0 2px 8px -3px color-mix(in oklab, #64707c 22%, transparent);
+    --elev-2:
+      0 1px 0 0 color-mix(in oklab, var(--hairline) 90%, transparent),
+      0 20px 44px -20px color-mix(in oklab, #334155 28%, transparent);
+    --edge-top: inset 0 1px 0 0 rgba(255, 255, 255, 0.7);
   }
 }
 
@@ -304,7 +335,7 @@
   font-size: 0.625rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--brand);
+  color: var(--brand-ink);
   border: 1px solid var(--bp-line);
   padding: 0.1rem 0.4rem;
   border-radius: 3px;
