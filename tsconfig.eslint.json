@@ -11,6 +11,8 @@
     "apps/*/src/**/*.ts",
     "apps/*/test/**/*.ts",
     "packages/*/*.config.ts",
-    "apps/*/*.config.ts"
+    "apps/*/*.config.ts",
+    "apps/dashboard/**/*.ts",
+    "apps/dashboard/**/*.tsx"
   ]
 }

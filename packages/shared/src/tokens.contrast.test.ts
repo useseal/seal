@@ -3,36 +3,41 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(
-  fileURLToPath(new URL("../styles/tokens.css", import.meta.url)),
-  "utf8",
-).replace(/\r\n/g, "\n");
+const css = readFileSync(fileURLToPath(new URL("../styles/tokens.css", import.meta.url)), "utf8")
+  .replace(/\r\n/g, "\n")
+  .replace(/\/\*[\s\S]*?\*\//g, "");
 
 const AA_NORMAL = 4.5;
 const AA_NON_TEXT = 3;
 
 type Decls = Record<string, string>;
 
-function rules(): { selector: string; decls: Decls }[] {
-  const out: { selector: string; decls: Decls }[] = [];
+function rules(): { selectors: string[]; decls: Decls }[] {
+  const out: { selectors: string[]; decls: Decls }[] = [];
   for (const [, head, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const selector = head!.trim().split("\n").pop()!.trim();
+    const selectors = head!
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
     const decls: Decls = {};
     for (const [, name, value] of body!.matchAll(/(--[\w-]+):\s*([^;]+);/g)) {
       decls[name!.trim()] = value!.trim().replace(/\s+/g, " ");
     }
-    if (Object.keys(decls).length > 0) out.push({ selector, decls });
+    if (Object.keys(decls).length > 0) out.push({ selectors, decls });
   }
   return out;
 }
 
 const parsed = rules();
 
-function block(selector: string, occurrence = 0): Decls {
-  const found = parsed.filter((r) => r.selector === selector);
-  const hit = found[occurrence];
+function rule(selector: string, occurrence = 0) {
+  const hit = parsed.filter((r) => r.selectors.includes(selector))[occurrence];
   if (!hit) throw new Error(`selector not found: ${selector} #${occurrence}`);
-  return hit.decls;
+  return hit;
+}
+
+function block(selector: string, occurrence = 0): Decls {
+  return rule(selector, occurrence).decls;
 }
 
 const primitives = block(":root", 0);
@@ -93,17 +98,21 @@ function quiet(name: string, scope: Record<string, string>): { color: string; al
 
 const VERDICTS = ["approve", "reject", "pending", "escalated", "expired"] as const;
 
+const TEXT_SURFACES = ["--paper", "--surface-1", "--surface-2"] as const;
+const CHROME_SURFACES = ["--surface-3"] as const;
+const ALL_SURFACES = [...TEXT_SURFACES, ...CHROME_SURFACES] as const;
+
 const THEMES = [
-  { name: "dark", scope: dark, surfaces: ["--paper", "--surface-1", "--surface-2"] },
-  { name: "light", scope: light, surfaces: ["--paper", "--surface-1", "--surface-2"] },
+  { name: "dark", scope: dark },
+  { name: "light", scope: light },
 ] as const;
 
-describe.each(THEMES)("$name theme", ({ scope, surfaces }) => {
+describe.each(THEMES)("$name theme", ({ scope }) => {
   it.each(VERDICTS)("%s chip text meets AA on its quiet tint", (verdict) => {
     const ink = resolve(`var(--${verdict}-ink)`, scope);
     const tint = quiet(verdict, scope);
 
-    for (const surface of surfaces) {
+    for (const surface of TEXT_SURFACES) {
       const bg = composite(tint.color, tint.alpha, resolve(`var(${surface})`, scope));
       expect(contrast(ink, bg), `${verdict}-ink on quiet over ${surface}`).toBeGreaterThanOrEqual(
         AA_NORMAL,
@@ -114,7 +123,7 @@ describe.each(THEMES)("$name theme", ({ scope, surfaces }) => {
   it.each(VERDICTS)("%s ink meets AA as plain text on every surface", (verdict) => {
     const ink = resolve(`var(--${verdict}-ink)`, scope);
 
-    for (const surface of surfaces) {
+    for (const surface of TEXT_SURFACES) {
       expect(
         contrast(ink, resolve(`var(${surface})`, scope)),
         `${verdict}-ink on ${surface}`,
@@ -122,13 +131,24 @@ describe.each(THEMES)("$name theme", ({ scope, surfaces }) => {
     }
   });
 
-  it.each(["--text", "--text-dim", "--text-faint"])("%s meets AA on every surface", (token) => {
+  it.each(["--text", "--text-dim"])("%s meets AA on every surface", (token) => {
     const fg = resolve(`var(${token})`, scope);
 
-    for (const surface of surfaces) {
+    for (const surface of ALL_SURFACES) {
       expect(
         contrast(fg, resolve(`var(${surface})`, scope)),
         `${token} on ${surface}`,
+      ).toBeGreaterThanOrEqual(AA_NORMAL);
+    }
+  });
+
+  it("--text-faint meets AA on the surfaces it is allowed to carry text on", () => {
+    const fg = resolve("var(--text-faint)", scope);
+
+    for (const surface of TEXT_SURFACES) {
+      expect(
+        contrast(fg, resolve(`var(${surface})`, scope)),
+        `--text-faint on ${surface}`,
       ).toBeGreaterThanOrEqual(AA_NORMAL);
     }
   });
@@ -142,7 +162,7 @@ describe.each(THEMES)("$name theme", ({ scope, surfaces }) => {
   it("brand meets AA as text on every surface", () => {
     const brand = resolve("var(--brand-ink)", scope);
 
-    for (const surface of surfaces) {
+    for (const surface of TEXT_SURFACES) {
       expect(
         contrast(brand, resolve(`var(${surface})`, scope)),
         `--brand-ink on ${surface}`,
@@ -153,7 +173,7 @@ describe.each(THEMES)("$name theme", ({ scope, surfaces }) => {
   it("focus ring meets non-text contrast on every surface", () => {
     const ring = resolve("var(--focus-ring)", scope);
 
-    for (const surface of surfaces) {
+    for (const surface of ALL_SURFACES) {
       expect(
         contrast(ring, resolve(`var(${surface})`, scope)),
         `--focus-ring on ${surface}`,
@@ -163,13 +183,21 @@ describe.each(THEMES)("$name theme", ({ scope, surfaces }) => {
 });
 
 describe("theme block parity", () => {
-  it("the prefers-color-scheme fallback matches the explicit light theme", () => {
-    const media = block(':root:not([data-theme="dark"])');
-    const explicit = block(':root[data-theme="light"]');
+  const explicit = block(':root[data-theme="light"]');
 
-    expect(Object.keys(media).sort()).toEqual(Object.keys(explicit).sort());
+  it.each([
+    ["prefers-color-scheme fallback", ':root:not([data-theme="dark"])'],
+    ["print", ':root[data-theme="dark"]'],
+  ])("the %s light block matches the explicit light theme", (_name, selector) => {
+    const other = block(selector);
+
+    expect(Object.keys(other).sort()).toEqual(Object.keys(explicit).sort());
     for (const [name, value] of Object.entries(explicit)) {
-      expect(media[name], `${name} drifted between the two light blocks`).toBe(value);
+      expect(other[name], `${name} drifted from :root[data-theme="light"]`).toBe(value);
     }
+  });
+
+  it("the dark-locked surface inherits the dark palette instead of re-pinning it", () => {
+    expect(rule(":root", 1).selectors).toContain(".theme-dark");
   });
 });
