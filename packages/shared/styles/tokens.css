@@ -233,7 +233,8 @@
    so a dark-theme document would otherwise print its dark ink onto white. */
 @media print {
   :root,
-  :root[data-theme="dark"] {
+  :root[data-theme="dark"],
+  .theme-dark {
     --paper: var(--p-paper-050);
     --surface-1: var(--p-paper-000);
     --surface-2: var(--p-paper-100);

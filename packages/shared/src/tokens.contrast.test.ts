@@ -200,4 +200,12 @@ describe("theme block parity", () => {
   it("the dark-locked surface inherits the dark palette instead of re-pinning it", () => {
     expect(rule(":root", 1).selectors).toContain(".theme-dark");
   });
+
+  it("print re-pins every surface that locks the dark palette", () => {
+    const print = rule(':root[data-theme="dark"]').selectors;
+
+    for (const selector of rule(":root", 1).selectors) {
+      expect(print, `${selector} keeps its dark ink on white paper`).toContain(selector);
+    }
+  });
 });
