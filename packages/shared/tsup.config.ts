@@ -1,7 +1,7 @@
 import { defineConfig } from "tsup";
 
 export default defineConfig({
-  entry: ["src/index.ts"],
+  entry: ["src/index.ts", "src/brand/index.ts"],
   format: ["esm", "cjs"],
   dts: { tsconfig: "tsconfig.build.json" },
   tsconfig: "tsconfig.build.json",

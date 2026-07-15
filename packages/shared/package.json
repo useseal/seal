@@ -12,7 +12,13 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
-    "./styles/tokens.css": "./styles/tokens.css"
+    "./brand": {
+      "types": "./dist/brand/index.d.ts",
+      "import": "./dist/brand/index.js",
+      "require": "./dist/brand/index.cjs"
+    },
+    "./styles/tokens.css": "./styles/tokens.css",
+    "./styles/brand.css": "./styles/brand.css"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -29,7 +35,17 @@
   "dependencies": {
     "zod": "^3.24.1"
   },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0",
     "tsup": "^8.3.5"
   }
 }
