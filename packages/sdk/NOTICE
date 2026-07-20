@@ -6,7 +6,7 @@ This product includes software developed by the Seal authors.
 Licensed under the Apache License, Version 2.0. See the LICENSE file for
 the full license text.
 
-The published packages (@seal/sdk, @seal/mcp-proxy) bundle portions of
+The published packages (@seal-dev/sdk, @seal-dev/mcp-proxy) bundle portions of
 the following third-party software:
 
   - zod (MIT License) — https://github.com/colinhacks/zod
