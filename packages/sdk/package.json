@@ -1,5 +1,5 @@
 {
-  "name": "@seal/sdk",
+  "name": "@seal-dev/sdk",
   "version": "0.1.0",
   "type": "module",
   "description": "Client SDK for the Seal approval API: gate.require(), resume(), and verifyWebhook().",
@@ -46,7 +46,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@seal/shared": "workspace:*",
+    "@seal-dev/shared": "workspace:*",
     "tsup": "^8.3.5"
   }
 }

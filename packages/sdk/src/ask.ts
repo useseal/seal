@@ -1,4 +1,4 @@
-import { ASK_ACTION, type AskInput } from "@seal/shared";
+import { ASK_ACTION, type AskInput } from "@seal-dev/shared";
 
 import type { GateContext } from "./client.js";
 import { requireApproval, type RequireOptions } from "./require.js";

@@ -1,5 +1,5 @@
 import type { JSONRPCMessage, RequestId } from "@modelcontextprotocol/sdk/types.js";
-import type { ApprovalRequestView } from "@seal/shared";
+import type { ApprovalRequestView } from "@seal-dev/shared";
 
 export type AsyncMode = "hold" | "pending";
 

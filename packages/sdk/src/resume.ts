@@ -1,4 +1,4 @@
-import type { ApprovalRequestView } from "@seal/shared";
+import type { ApprovalRequestView } from "@seal-dev/shared";
 
 import { gateFetch, type GateContext } from "./client.js";
 

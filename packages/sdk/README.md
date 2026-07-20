@@ -1,4 +1,4 @@
-# @seal/sdk
+# @seal-dev/sdk
 
 Client SDK for the Seal approval API. Wrap a risky agent action in a human approval gate with a single call.
 
@@ -9,13 +9,13 @@ Client SDK for the Seal approval API. Wrap a risky agent action in a human appro
 ## Install
 
 ```sh
-npm install @seal/sdk
+npm install @seal-dev/sdk
 ```
 
 ## Gate an action
 
 ```ts
-import { createGate, ApprovalRejectedError } from "@seal/sdk";
+import { createGate, ApprovalRejectedError } from "@seal-dev/sdk";
 
 const gate = createGate({
   apiKey: process.env.SEAL_API_KEY!,
@@ -65,7 +65,7 @@ When the agent needs a human's judgement as **information** — not a yes/no gat
 It resolves to the exact text the reviewer typed once they answer (in the dashboard or Slack).
 
 ```ts
-import { createGate, ApprovalRejectedError } from "@seal/sdk";
+import { createGate, ApprovalRejectedError } from "@seal-dev/sdk";
 
 const { answer } = await gate.ask({
   question: "What's the customer's refund reason?",
@@ -87,7 +87,7 @@ const current = await gate.resume(approvalId);
 ## Verify a webhook
 
 ```ts
-import { verifyWebhook, WebhookVerificationError } from "@seal/sdk";
+import { verifyWebhook, WebhookVerificationError } from "@seal-dev/sdk";
 
 app.post("/webhooks/seal", async (req, res) => {
   const raw = await readRawBody(req);

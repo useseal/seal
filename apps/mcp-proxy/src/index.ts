@@ -1,13 +1,13 @@
 import { fileURLToPath } from "node:url";
 
-import { createGate } from "@seal/sdk";
+import { createGate } from "@seal-dev/sdk";
 
 import { findConfigPath, loadAndResolve, type ResolvedRun } from "./config/load.js";
 import { createHttpProxy } from "./server/http.js";
 import { runStdioProxy, type ProxyPolicy } from "./server/stdio.js";
 import type { UpstreamSpec } from "./transports/upstream.js";
 
-export const MCP_PROXY_PACKAGE = "@seal/mcp-proxy" as const;
+export const MCP_PROXY_PACKAGE = "@seal-dev/mcp-proxy" as const;
 
 export { ProxySession, type ProxySessionOptions } from "./proxy/session.js";
 export { pump } from "./proxy/relay.js";

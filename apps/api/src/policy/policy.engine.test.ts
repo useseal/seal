@@ -1,4 +1,4 @@
-import type { PolicyApprovers, PolicyDefinition, PolicyInput, PolicyRule } from "@seal/shared";
+import type { PolicyApprovers, PolicyDefinition, PolicyInput, PolicyRule } from "@seal-dev/shared";
 import { describe, expect, it } from "vitest";
 
 import { evaluate, FAIL_CLOSED_VERDICT } from "./policy.engine.js";

@@ -30,7 +30,7 @@ apps and are not part of the OSS release.
 
 ## Releases
 
-`@seal/sdk` and `@seal/mcp-proxy` are published from the
+`@seal-dev/sdk` and `@seal-dev/mcp-proxy` are published from the
 [`Release` workflow](./.github/workflows/release.yml), triggered by pushing a
 semver tag (`vX.Y.Z`). Bump the `version` in both `packages/sdk/package.json`
 and `apps/mcp-proxy/package.json`, tag the release, and CI runs

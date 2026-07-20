@@ -20,8 +20,8 @@ fix before any public disclosure.
 
 The open-source artifacts in this repository:
 
-- `@seal/sdk` — the client SDK,
-- `@seal/mcp-proxy` — the self-hostable MCP approval gateway.
+- `@seal-dev/sdk` — the client SDK,
+- `@seal-dev/mcp-proxy` — the self-hostable MCP approval gateway.
 
 The hosted cloud service (dashboard/API) is out of scope for this file; report
 issues affecting the hosted product to the same address.

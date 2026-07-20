@@ -1,5 +1,5 @@
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
-import type { ApprovalRequestView, DecisionInput, JsonObject } from "@seal/shared";
+import type { ApprovalRequestView, DecisionInput, JsonObject } from "@seal-dev/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import type { AsyncMode } from "../approval/async.js";

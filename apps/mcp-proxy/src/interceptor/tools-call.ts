@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { JSONRPCMessage, RequestId } from "@modelcontextprotocol/sdk/types.js";
-import type { ApprovalRequestInput, ApprovalRequestView, DecisionInput } from "@seal/shared";
+import type { ApprovalRequestInput, ApprovalRequestView, DecisionInput } from "@seal-dev/shared";
 
 import { DEFAULT_ASYNC_MODE, pendingResult, type AsyncMode } from "../approval/async.js";
 import {
