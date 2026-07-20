@@ -3,10 +3,6 @@ import { z } from "zod";
 import { ApprovalStatus, Verdict } from "./enums.js";
 import { JsonObject } from "./json.js";
 
-/**
- * Signed webhook payload delivered to client endpoints on decision (task 1.9).
- * Signature is an HMAC-SHA256 over the raw body; header names are fixed below.
- */
 export const WEBHOOK_SIGNATURE_HEADER = "x-seal-signature" as const;
 export const WEBHOOK_TIMESTAMP_HEADER = "x-seal-timestamp" as const;
 export const WEBHOOK_ID_HEADER = "x-seal-webhook-id" as const;

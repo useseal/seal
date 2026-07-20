@@ -12,12 +12,8 @@ function unboundedBraceEnd(pattern: string, start: number): number | undefined {
   return /^\d+,$/.test(body) ? close : undefined;
 }
 
-/**
- * Rejects patterns whose star height exceeds 1 — an unbounded quantifier applied to
- * a group that already contains an unbounded quantifier (e.g. `(a+)+`, `(a*)*`). That
- * is the construct that backtracks catastrophically; Node's regex engine has no
- * execution timeout, so this static check is the guard against ReDoS on hostile input.
- */
+// Rejects star height > 1 (e.g. `(a+)+`), the construct that backtracks catastrophically.
+// Node's regex engine has no execution timeout, so this static check is the ReDoS guard.
 export function hasNestedQuantifier(pattern: string): boolean {
   const stack: Frame[] = [{ hasRepeat: false }];
   let lastClosed: Frame | undefined;

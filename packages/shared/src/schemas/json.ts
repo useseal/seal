@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-/** JSON-serializable value. Used for untrusted client payloads/context (JSONB columns). */
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
@@ -14,11 +13,8 @@ export type JsonObject = Record<string, JsonValue>;
 export const JSON_MAX_DEPTH = 64;
 export const JSON_MAX_NODES = 10_000;
 
-/**
- * Reject untrusted JSON that is too deep or too large BEFORE it reaches the
- * recursive `JsonValue` (z.lazy) parser or `canonicalize` — either of which would
- * otherwise overflow the stack. Traversal is iterative so the guard itself is safe.
- */
+// Iterative on purpose: must bound depth/size before the recursive JsonValue parser
+// or canonicalize runs, either of which would overflow the stack on hostile input.
 export function assertBoundedJson(root: unknown): void {
   const stack: Array<{ value: unknown; depth: number }> = [{ value: root, depth: 0 }];
   let nodes = 0;

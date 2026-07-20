@@ -35,7 +35,6 @@ describe("getByPath", () => {
   });
 });
 
-/** [op, field, value, expected] table covering true/false/edge/missing/type-mismatch. */
 const cases: Array<[ConditionOp, string, unknown, boolean]> = [
   // eq
   ["eq", "payload.amount", 100, true],

@@ -29,3 +29,6 @@ Thumbs.db
 
 # Playwright MCP artifacts
 .playwright-mcp/
+
+# CodeGraph index
+.codegraph/

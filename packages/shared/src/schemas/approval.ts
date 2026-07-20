@@ -3,22 +3,16 @@ import { z } from "zod";
 import { ApprovalStatus, Verdict } from "./enums.js";
 import { JsonObject, JsonValue } from "./json.js";
 
-/**
- * Request body for `POST /v1/approvals` (task 1.4). The agent describes an action it
- * wants to take; `context` carries the agent's reasoning and the data to show a reviewer.
- */
 export const ApprovalRequestInput = z.object({
   action: z.string().min(1).max(200),
   payload: JsonObject,
   context: JsonObject.optional(),
   policyKey: z.string().min(1).max(200),
   agent: z.string().min(1).max(200).optional(),
-  /** Client-supplied key to make request creation idempotent. */
   idempotencyKey: z.string().min(1).max(200).optional(),
 });
 export type ApprovalRequestInput = z.infer<typeof ApprovalRequestInput>;
 
-/** Response contract for creating/reading an approval. */
 export const ApprovalRequestView = z.object({
   id: z.string().uuid(),
   status: ApprovalStatus,
@@ -49,11 +43,9 @@ export const AskInput = z.object({
 });
 export type AskInput = z.infer<typeof AskInput>;
 
-/** A reviewer's decision on a pending approval (task 1.8). */
 export const DecisionInput = z.object({
   verdict: Verdict,
   feedback: z.string().max(5000).optional(),
-  /** Edit-and-approve: reviewer alters the payload before it executes. */
   editedPayload: JsonObject.optional(),
 });
 export type DecisionInput = z.infer<typeof DecisionInput>;
