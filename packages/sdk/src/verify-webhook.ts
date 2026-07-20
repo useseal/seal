@@ -4,7 +4,7 @@ import {
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_TIMESTAMP_HEADER,
   type VerifyOptions,
-} from "@seal/shared";
+} from "@seal-dev/shared";
 
 import { WebhookVerificationError } from "./errors.js";
 

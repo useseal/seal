@@ -7,9 +7,9 @@ import {
   runStdioProxy,
 } from "./index.js";
 
-describe("@seal/mcp-proxy exports", () => {
+describe("@seal-dev/mcp-proxy exports", () => {
   it("exposes its package name", () => {
-    expect(MCP_PROXY_PACKAGE).toBe("@seal/mcp-proxy");
+    expect(MCP_PROXY_PACKAGE).toBe("@seal-dev/mcp-proxy");
   });
 
   it("exposes the proxy entry points", () => {

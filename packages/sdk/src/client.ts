@@ -3,7 +3,7 @@ import {
   type ApprovalRequestInput,
   type AskInput,
   type DecisionInput,
-} from "@seal/shared";
+} from "@seal-dev/shared";
 
 import { askHuman, type AskResult } from "./ask.js";
 import { decideApproval } from "./decide.js";

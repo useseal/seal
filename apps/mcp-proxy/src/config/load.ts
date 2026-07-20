@@ -2,7 +2,7 @@ import { access, readFile } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { createGate } from "@seal/sdk";
+import { createGate } from "@seal-dev/sdk";
 import {
   err,
   ok,
@@ -12,7 +12,7 @@ import {
   type ProxyUpstreamConfig,
   type Result,
   type SealProxyConfig as SealProxyConfigType,
-} from "@seal/shared";
+} from "@seal-dev/shared";
 
 import type { ProxyPolicy } from "../server/stdio.js";
 import type { UpstreamSpec } from "../transports/upstream.js";

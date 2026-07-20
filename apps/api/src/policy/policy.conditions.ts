@@ -1,4 +1,4 @@
-import { canonicalize, type PolicyCondition, type PolicyInput } from "@seal/shared";
+import { canonicalize, type PolicyCondition, type PolicyInput } from "@seal-dev/shared";
 
 import { safeRegexTest } from "./policy.regex.js";
 

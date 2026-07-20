@@ -1,5 +1,5 @@
 {
-  "name": "@seal/mcp-proxy",
+  "name": "@seal-dev/mcp-proxy",
   "version": "0.1.0",
   "type": "module",
   "description": "Self-hostable MCP-native approval gateway: a transparent proxy that gates tools/call on the Seal approval engine.",
@@ -53,8 +53,8 @@
     "jiti": "^2.4.2"
   },
   "devDependencies": {
-    "@seal/sdk": "workspace:*",
-    "@seal/shared": "workspace:*",
+    "@seal-dev/sdk": "workspace:*",
+    "@seal-dev/shared": "workspace:*",
     "tsup": "^8.3.5"
   }
 }

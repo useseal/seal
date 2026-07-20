@@ -1,4 +1,4 @@
-# @seal/mcp-proxy
+# @seal-dev/mcp-proxy
 
 MCP-native approval gateway. A transparent proxy between an MCP client and one upstream
 MCP server: it relays every method untouched — including the server→client requests
@@ -61,7 +61,7 @@ Instead of the env/flag wiring, declare upstreams and their policy bindings in a
 file at the working directory. `.ts`, `.mjs`, `.js`, `.cjs`, and `.json` are all supported.
 
 ```ts
-import { defineConfig } from "@seal/mcp-proxy";
+import { defineConfig } from "@seal-dev/mcp-proxy";
 
 export default defineConfig({
   seal: {

@@ -1,4 +1,4 @@
-import type { ApprovalRequestView } from "@seal/shared";
+import type { ApprovalRequestView } from "@seal-dev/shared";
 
 export function presentApproval(view: ApprovalRequestView): string {
   const lines: string[] = [

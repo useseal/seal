@@ -1,4 +1,4 @@
-export const SDK_PACKAGE = "@seal/sdk" as const;
+export const SDK_PACKAGE = "@seal-dev/sdk" as const;
 
 export { createGate } from "./client.js";
 export type { Gate, GateOptions, GateContext, FetchLike } from "./client.js";
@@ -20,8 +20,8 @@ export {
   WEBHOOK_TIMESTAMP_HEADER,
   WEBHOOK_ID_HEADER,
   verifySignature,
-} from "@seal/shared";
-export { ASK_ACTION, isAskAction } from "@seal/shared";
+} from "@seal-dev/shared";
+export { ASK_ACTION, isAskAction } from "@seal-dev/shared";
 export type {
   ApprovalRequestInput,
   ApprovalRequestView,
@@ -31,4 +31,4 @@ export type {
   Verdict,
   WebhookEvent,
   WebhookEventType,
-} from "@seal/shared";
+} from "@seal-dev/shared";

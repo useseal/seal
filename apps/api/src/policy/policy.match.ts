@@ -1,4 +1,4 @@
-import type { PolicyInput, PolicyMatch } from "@seal/shared";
+import type { PolicyInput, PolicyMatch } from "@seal-dev/shared";
 
 function escapeRegex(literal: string): string {
   return literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -2,7 +2,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { SealProxyConfig, type SealProxyConfig as Config } from "@seal/shared";
+import { SealProxyConfig, type SealProxyConfig as Config } from "@seal-dev/shared";
 import { describe, expect, it } from "vitest";
 
 import { findConfigPath, loadProxyConfig, resolveRun } from "./load.js";

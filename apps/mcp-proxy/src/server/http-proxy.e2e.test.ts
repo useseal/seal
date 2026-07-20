@@ -12,7 +12,7 @@ import {
   ElicitRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { ApprovalRequestView, DecisionInput } from "@seal/shared";
+import type { ApprovalRequestView, DecisionInput } from "@seal-dev/shared";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { ApprovalGate } from "../interceptor/tools-call.js";
