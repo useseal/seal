@@ -1,15 +1,5 @@
-/**
- * Deterministic JSON serialization with stable key ordering.
- *
- * The audit hash chain (task 1.1) computes `sha256(prev_hash + canonicalize(data))`.
- * Two logically-equal payloads MUST produce byte-identical output regardless of key
- * insertion order, or the chain would be non-reproducible. Arrays keep their order
- * (semantically significant); object keys are sorted ascending by code unit.
- *
- * Follows `JSON.stringify` semantics for value handling: `undefined`/functions/symbols
- * are dropped from objects and become `null` inside arrays. Non-finite numbers are
- * rejected because they are not representable and would silently corrupt a hash.
- */
+// Object keys are sorted so logically-equal payloads serialize byte-identically;
+// the audit hash chain depends on that reproducibility.
 const MAX_DEPTH = 100;
 
 export function canonicalize(value: unknown): string {
@@ -47,7 +37,6 @@ function build(value: unknown, depth: number): string {
   }
 
   if (type === "object") {
-    // Support objects exposing a JSON representation (e.g. Date).
     const maybeToJSON = value as { toJSON?: () => unknown };
     if (typeof maybeToJSON.toJSON === "function") {
       return build(maybeToJSON.toJSON(), depth + 1);
@@ -65,6 +54,5 @@ function build(value: unknown, depth: number): string {
     return `{${entries.join(",")}}`;
   }
 
-  // undefined / function / symbol at the top level have no JSON representation.
   throw new Error(`canonicalize: value of type ${type} is not serializable`);
 }

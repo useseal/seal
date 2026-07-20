@@ -18,7 +18,6 @@ export interface PlanMeta {
   readonly id: Plan;
   readonly label: string;
   readonly monthlyPriceUsd: number | null;
-  /** Per-year price when billed annually (≈ 2 months free vs monthly). `null` = no annual option. */
   readonly annualPriceUsd: number | null;
   readonly includedApprovals: number | null;
   readonly overagePer1kUsd: number | null;
@@ -27,7 +26,6 @@ export interface PlanMeta {
   readonly features: PlanFeatures;
 }
 
-/** True if the plan can be self-served through Stripe checkout (has a real price). */
 export function isPurchasable(plan: Plan): boolean {
   return plan === "pro" || plan === "team";
 }

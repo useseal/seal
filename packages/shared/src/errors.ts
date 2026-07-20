@@ -1,7 +1,3 @@
-/**
- * Base domain error as a discriminated union. Each API-border failure maps to one
- * of these `kind`s, keeping error handling exhaustive and type-safe (PROJECT.md §7).
- */
 export type DomainErrorKind =
   | "not_found"
   | "forbidden"
@@ -15,7 +11,6 @@ export type DomainErrorKind =
 export interface DomainError {
   readonly kind: DomainErrorKind;
   readonly message: string;
-  /** Optional machine-readable details (e.g. Zod issues, offending field). */
   readonly details?: unknown;
 }
 
@@ -44,7 +39,6 @@ export const unauthorized = (message = "Unauthorized", details?: unknown): Domai
 export const internalError = (message = "Internal error", details?: unknown): DomainError =>
   domainError("internal", message, details);
 
-/** Maps a domain error kind to an HTTP status for the API layer. */
 export const HTTP_STATUS_BY_KIND: Record<DomainErrorKind, number> = {
   not_found: 404,
   forbidden: 403,
