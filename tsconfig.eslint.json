@@ -4,10 +4,13 @@
     "composite": false,
     "declaration": false,
     "noEmit": true,
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM"],
     "types": ["node"]
   },
   "include": [
     "packages/*/src/**/*.ts",
+    "packages/*/src/**/*.tsx",
     "apps/*/src/**/*.ts",
     "apps/*/test/**/*.ts",
     "packages/*/*.config.ts",
