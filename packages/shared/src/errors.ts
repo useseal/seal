@@ -10,6 +10,7 @@ export type DomainErrorKind =
   | "rate_limited"
   | "payment_required"
   | "unauthorized"
+  | "service_unavailable"
   | "internal";
 
 export interface DomainError {
@@ -41,6 +42,10 @@ export const paymentRequired = (message = "Payment required", details?: unknown)
   domainError("payment_required", message, details);
 export const unauthorized = (message = "Unauthorized", details?: unknown): DomainError =>
   domainError("unauthorized", message, details);
+export const serviceUnavailable = (
+  message = "Service unavailable",
+  details?: unknown,
+): DomainError => domainError("service_unavailable", message, details);
 export const internalError = (message = "Internal error", details?: unknown): DomainError =>
   domainError("internal", message, details);
 
@@ -53,5 +58,6 @@ export const HTTP_STATUS_BY_KIND: Record<DomainErrorKind, number> = {
   rate_limited: 429,
   payment_required: 402,
   unauthorized: 401,
+  service_unavailable: 503,
   internal: 500,
 };
