@@ -1,3 +1,30 @@
+.seal-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42em;
+  line-height: 1;
+}
+.seal-wordmark {
+  font-family: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.66em;
+  letter-spacing: -0.018em;
+  color: var(--text);
+}
+.seal-lockup-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12em;
+  line-height: 1;
+}
+.seal-subtitle {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.34em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
 @keyframes mark-draw {
   from {
     stroke-dashoffset: var(--len);
@@ -28,14 +55,14 @@
   animation: mark-spin-slow 12s linear infinite;
 }
 .mark-animated .mark-ring {
-  --len: 239;
-  stroke-dasharray: 239;
+  --len: 251;
+  stroke-dasharray: 251;
   animation: mark-draw 900ms var(--ease) both;
 }
 .mark-animated .mark-check {
-  --len: 52;
-  stroke-dasharray: 52;
-  animation: mark-draw 600ms var(--ease) 400ms both;
+  --len: 126;
+  stroke-dasharray: 126;
+  animation: mark-draw 700ms var(--ease) 350ms both;
 }
 .mark-animated .mark-nodes {
   transform-box: fill-box;
