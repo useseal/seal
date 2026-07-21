@@ -22,28 +22,13 @@ export function SealMark({
       {...(classes ? { className: classes } : {})}
       {...semantics}
     >
-      <g
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <circle
-          cx="50"
-          cy="50"
-          r="44"
-          strokeWidth="3"
-          strokeDasharray="2 21.05"
-          className="mark-bezel"
+      <g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="50" cy="50" r="40" strokeWidth="4" className="mark-ring" />
+        <path
+          d="M50 10 A20 20 0 0 1 50 50 A20 20 0 0 0 50 90"
+          strokeWidth="5"
+          className="mark-check"
         />
-        <circle cx="50" cy="50" r="38" className="mark-ring" />
-        <polyline points="33,51 45,62 70,36" strokeWidth="3" className="mark-check" />
-      </g>
-      <g fill="currentColor" className="mark-nodes">
-        <circle cx="33" cy="51" r="2.7" />
-        <circle cx="45" cy="62" r="2.7" />
-        <circle cx="70" cy="36" r="2.7" />
       </g>
     </svg>
   );
