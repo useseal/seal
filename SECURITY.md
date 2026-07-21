@@ -5,7 +5,7 @@
 Please report security vulnerabilities privately. **Do not open a public issue
 for a security report.**
 
-Email **security@seal.dev** (or, until that inbox is live, open a private
+Email **security@useseal.dev** (or, until that inbox is live, open a private
 GitHub Security Advisory on this repository). Include:
 
 - a description of the issue and its impact,
