@@ -19,7 +19,7 @@ import { createGate, ApprovalRejectedError } from "@seal-dev/sdk";
 
 const gate = createGate({
   apiKey: process.env.SEAL_API_KEY!,
-  baseUrl: "https://api.seal.dev",
+  baseUrl: "https://api.useseal.dev",
 });
 
 try {
