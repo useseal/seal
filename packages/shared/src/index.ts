@@ -13,4 +13,5 @@ export * from "./schemas/audit.js";
 export * from "./schemas/webhook.js";
 export * from "./schemas/proxy-config.js";
 export * from "./schemas/retention.js";
+export * from "./schemas/credentials.js";
 export * from "./webhook-signature.js";
