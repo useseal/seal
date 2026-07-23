@@ -36,6 +36,7 @@ export const auditEventTypeValues = [
   "approval.expired",
   "approval.escalated",
   "policy.evaluated",
+  "policy.unresolved",
   "webhook.delivered",
   "webhook.failed",
   "auth.password_reset",
