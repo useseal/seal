@@ -103,7 +103,11 @@ async function run(
   policy: ProxyPolicy | undefined,
   onError: (error: Error) => void,
 ): Promise<void> {
-  const mode = policy ? `gating tools/call via ${policy.policyKey}` : "relay only (no policy)";
+  const describePolicy = (key: ProxyPolicy["policyKey"]): string =>
+    typeof key === "string" ? key : "per-tool policy map";
+  const mode = policy
+    ? `gating tools/call via ${describePolicy(policy.policyKey)}`
+    : "relay only (no policy)";
   if (port !== undefined) {
     createHttpProxy({ spec, port, policy, onError });
     console.error(
