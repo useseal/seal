@@ -47,7 +47,7 @@ export const PLANS: Record<Plan, PlanMeta> = {
     label: "Free",
     monthlyPriceUsd: 0,
     annualPriceUsd: null,
-    includedApprovals: 1000,
+    includedApprovals: 500,
     overagePer1kUsd: null,
     maxReviewers: 1,
     auditRetentionDays: 7,
