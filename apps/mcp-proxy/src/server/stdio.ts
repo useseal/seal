@@ -1,5 +1,6 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { resolvePolicyKey, type PolicyKeySpec } from "@seal-dev/shared";
 
 import type { AsyncMode } from "../approval/async.js";
 import {
@@ -12,7 +13,7 @@ import { createUpstreamTransport, type UpstreamSpec } from "../transports/upstre
 
 export interface ProxyPolicy {
   gate: ApprovalGate;
-  policyKey: string;
+  policyKey: PolicyKeySpec;
   asyncMode?: AsyncMode;
 }
 
@@ -29,7 +30,7 @@ export function buildInterceptor(
 ): Interceptor {
   return createToolsCallInterceptor({
     gate: policy.gate,
-    policyKey: policy.policyKey,
+    resolvePolicyKey: (toolName) => resolvePolicyKey(policy.policyKey, toolName),
     ...(policy.asyncMode !== undefined ? { asyncMode: policy.asyncMode } : {}),
     sendToClient: (message, relatedRequestId) =>
       clientFacing.send(message, relatedRequestId !== undefined ? { relatedRequestId } : undefined),

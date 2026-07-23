@@ -29,6 +29,27 @@ describe("resolveRun", () => {
     expect(res.value.upstreamName).toBe("git");
   });
 
+  it("carries a per-tool policyKey map through to the resolved policy", () => {
+    const config = parse({
+      seal: { apiUrl: "https://api.example.com", apiKeyEnv: "SEAL_KEY" },
+      upstreams: [
+        {
+          name: "git",
+          transport: "stdio",
+          command: "git-mcp",
+          policyKey: { default: "read-only", overrides: { "git.push": "mutations" } },
+        },
+      ],
+    });
+    const res = resolveRun(config, undefined, { SEAL_KEY: "sk_live" });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.value.policy.policyKey).toEqual({
+      default: "read-only",
+      overrides: { "git.push": "mutations" },
+    });
+  });
+
   it("fails closed when the api key env var is missing", () => {
     const res = resolveRun(stdioConfig(), undefined, {});
     expect(res.ok).toBe(false);
