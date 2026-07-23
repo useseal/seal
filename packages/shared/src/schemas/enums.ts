@@ -43,6 +43,7 @@ export const auditEventTypeValues = [
   "auth.password_changed",
   "auth.email_changed",
   "auth.sign_in_new_device",
+  "auth.sessions_revoked",
 ] as const;
 export const AuditEventType = z.enum(auditEventTypeValues);
 export type AuditEventType = z.infer<typeof AuditEventType>;
@@ -52,6 +53,7 @@ export const credentialAuditEventTypeValues = [
   "auth.password_changed",
   "auth.email_changed",
   "auth.sign_in_new_device",
+  "auth.sessions_revoked",
 ] as const satisfies readonly AuditEventType[];
 export const CredentialAuditEventType = z.enum(credentialAuditEventTypeValues);
 export type CredentialAuditEventType = z.infer<typeof CredentialAuditEventType>;
