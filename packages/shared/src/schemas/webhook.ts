@@ -12,6 +12,7 @@ export const webhookEventTypeValues = [
   "approval.rejected",
   "approval.expired",
   "approval.escalated",
+  "approval.orphaned",
 ] as const;
 export const WebhookEventType = z.enum(webhookEventTypeValues);
 export type WebhookEventType = z.infer<typeof WebhookEventType>;

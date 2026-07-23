@@ -10,11 +10,18 @@ describe("PLANS", () => {
     }
   });
 
-  it("prices the free tier at 1000 included approvals with no overage", () => {
+  it("prices the free tier at 500 included approvals with no overage", () => {
     expect(PLANS.free.monthlyPriceUsd).toBe(0);
-    expect(PLANS.free.includedApprovals).toBe(1000);
+    expect(PLANS.free.includedApprovals).toBe(500);
     expect(PLANS.free.overagePer1kUsd).toBeNull();
-    expect(FREE_PLAN_INCLUDED_APPROVALS).toBe(1000);
+    expect(FREE_PLAN_INCLUDED_APPROVALS).toBe(500);
+  });
+
+  it("prices the paid tiers as the live Stripe products do", () => {
+    expect(PLANS.pro.monthlyPriceUsd).toBe(49);
+    expect(PLANS.pro.annualPriceUsd).toBe(490);
+    expect(PLANS.team.monthlyPriceUsd).toBe(249);
+    expect(PLANS.team.annualPriceUsd).toBe(2490);
   });
 
   it("orders included volume and retention free < pro < team", () => {
