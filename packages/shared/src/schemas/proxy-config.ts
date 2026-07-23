@@ -28,7 +28,8 @@ export type PolicyKeySpec = z.infer<typeof PolicyKeySpec>;
 
 export function resolvePolicyKey(spec: PolicyKeySpec, toolName: string): string | undefined {
   if (typeof spec === "string") return spec;
-  return spec.overrides[toolName] ?? spec.default;
+  if (Object.hasOwn(spec.overrides, toolName)) return spec.overrides[toolName];
+  return spec.default;
 }
 
 const upstreamBase = {

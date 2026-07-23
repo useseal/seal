@@ -95,4 +95,9 @@ describe("per-tool policyKey", () => {
     expect(resolvePolicyKey({ overrides: { "git.push": "mut" } }, "git.status")).toBeUndefined();
     expect(resolvePolicyKey("flat", "anything")).toBe("flat");
   });
+
+  it("fails closed for a prototype-named tool instead of resolving the prototype", () => {
+    expect(resolvePolicyKey({ overrides: { real: "p" } }, "__proto__")).toBeUndefined();
+    expect(resolvePolicyKey({ overrides: { real: "p" } }, "constructor")).toBeUndefined();
+  });
 });
