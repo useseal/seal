@@ -12,9 +12,29 @@ export const ProxyUpstreamAuth = z.object({
 });
 export type ProxyUpstreamAuth = z.infer<typeof ProxyUpstreamAuth>;
 
+const PolicyKeyName = z.string().trim().min(1).max(120);
+
+export const PolicyKeyMap = z
+  .object({
+    default: PolicyKeyName.optional(),
+    overrides: z.record(z.string().trim().min(1).max(200), PolicyKeyName).default({}),
+  })
+  .refine((v) => v.default !== undefined || Object.keys(v.overrides).length > 0, {
+    message: "policyKey map needs a default or at least one override",
+  });
+
+export const PolicyKeySpec = z.union([PolicyKeyName, PolicyKeyMap]);
+export type PolicyKeySpec = z.infer<typeof PolicyKeySpec>;
+
+export function resolvePolicyKey(spec: PolicyKeySpec, toolName: string): string | undefined {
+  if (typeof spec === "string") return spec;
+  if (Object.hasOwn(spec.overrides, toolName)) return spec.overrides[toolName];
+  return spec.default;
+}
+
 const upstreamBase = {
   name: z.string().trim().min(1).max(120),
-  policyKey: z.string().trim().min(1).max(120),
+  policyKey: PolicyKeySpec,
 };
 
 export const StdioUpstreamConfig = z.object({

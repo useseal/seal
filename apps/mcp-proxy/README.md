@@ -89,6 +89,22 @@ export default defineConfig({
 });
 ```
 
+**Per-tool policy** — `policyKey` may be a single string (governs every `tools/call` the upstream
+relays) or a map that gates each tool by its own policy:
+
+```ts
+policyKey: {
+  default: "read-only",              // optional; applies to any tool not listed below
+  overrides: {
+    "git.push": "destructive-repo-ops",
+    "git.reset": "destructive-repo-ops",
+  },
+},
+```
+
+A tool that resolves to no policy key (not in `overrides`, no `default` set) **fails closed** — the
+call is denied, never relayed. A map with neither a `default` nor any override is rejected at boot.
+
 Run it (one process fronts one upstream; pick by name when the config declares several):
 
 ```sh

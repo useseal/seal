@@ -29,7 +29,7 @@ export interface Interceptor {
 
 export interface ToolsCallInterceptorOptions {
   gate: ApprovalGate;
-  policyKey: string;
+  resolvePolicyKey: (toolName: string) => string | undefined;
   asyncMode?: AsyncMode;
   sendToClient: (message: JSONRPCMessage, relatedRequestId?: RequestId) => Promise<void>;
   sendToUpstream: (message: JSONRPCMessage) => Promise<void>;
@@ -143,10 +143,15 @@ export function createToolsCallInterceptor(options: ToolsCallInterceptorOptions)
     name: string,
     args: Record<string, unknown>,
   ): Promise<void> => {
+    const policyKey = options.resolvePolicyKey(name);
+    if (!policyKey) {
+      respondError(id, DENY_CODE, `No policy configured for tool "${name}"`);
+      return;
+    }
     const input: ApprovalRequestInput = {
       action: name,
       payload: args as ApprovalRequestInput["payload"],
-      policyKey: options.policyKey,
+      policyKey,
       context: { via: "mcp-proxy" },
     };
     try {

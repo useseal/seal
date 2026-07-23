@@ -22,26 +22,34 @@ function view(
 }
 
 interface GateStub {
-  require?: (opts?: { poll?: boolean }) => Promise<ApprovalRequestView>;
+  require?: (
+    input: Parameters<ApprovalGate["require"]>[0],
+    opts?: { poll?: boolean },
+  ) => Promise<ApprovalRequestView>;
   wait?: () => Promise<ApprovalRequestView>;
   decide?: (input: DecisionInput) => Promise<ApprovalRequestView>;
 }
 
 function makeGate(stub: GateStub = {}): ApprovalGate {
   return {
-    require: (_input, opts) => (stub.require ?? (() => Promise.resolve(view("approved"))))(opts),
+    require: (input, opts) =>
+      (stub.require ?? (() => Promise.resolve(view("approved"))))(input, opts),
     wait: () => (stub.wait ?? (() => Promise.resolve(view("approved"))))(),
     decide: (_id, input) =>
       (stub.decide ?? ((i: DecisionInput) => Promise.resolve(view(i.verdict))))(input),
   };
 }
 
-function harness(gate: ApprovalGate, asyncMode?: AsyncMode) {
+function harness(
+  gate: ApprovalGate,
+  asyncMode?: AsyncMode,
+  resolvePolicyKey: (toolName: string) => string | undefined = () => "wire-transfers",
+) {
   const toClient: JSONRPCMessage[] = [];
   const toUpstream: JSONRPCMessage[] = [];
   const interceptor = createToolsCallInterceptor({
     gate,
-    policyKey: "wire-transfers",
+    resolvePolicyKey,
     ...(asyncMode !== undefined ? { asyncMode } : {}),
     sendToClient: (m) => {
       toClient.push(m);
@@ -317,5 +325,54 @@ describe("tools/call interceptor", () => {
     expect(require).not.toHaveBeenCalled();
     expect(toUpstream).toHaveLength(0);
     expect(toClient[0]).toMatchObject({ id: 9, error: { code: -32602 } });
+  });
+
+  it("resolves a distinct policyKey per tool on one upstream", async () => {
+    const seen: Array<string | undefined> = [];
+    const resolve = (tool: string): string | undefined =>
+      tool === "git.push" ? "mutations" : "read-only";
+    const { interceptor, toUpstream } = harness(
+      makeGate({
+        require: (input) => {
+          seen.push(input.policyKey);
+          return Promise.resolve(view(input.policyKey === "read-only" ? "approved" : "pending"));
+        },
+        wait: () => Promise.resolve(view("approved")),
+      }),
+      undefined,
+      resolve,
+    );
+
+    await interceptor.handleClientMessage({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "git.status", arguments: {} },
+    });
+    await interceptor.handleClientMessage({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: { name: "git.push", arguments: {} },
+    });
+
+    await vi.waitFor(() => expect(toUpstream).toHaveLength(2));
+    expect(seen).toEqual(["read-only", "mutations"]);
+  });
+
+  it("fails closed for a tool with no resolved policyKey", async () => {
+    const require = vi.fn(() => Promise.resolve(view("approved")));
+    const { interceptor, toClient, toUpstream } = harness(
+      makeGate({ require }),
+      undefined,
+      () => undefined,
+    );
+    const handled = await interceptor.handleClientMessage(toolCall);
+
+    expect(handled).toBe(true);
+    await vi.waitFor(() => expect(toClient).toHaveLength(1));
+    expect(require).not.toHaveBeenCalled();
+    expect(toUpstream).toHaveLength(0);
+    expect(toClient[0]).toMatchObject({ id: 1, error: { code: -32001 } });
   });
 });
