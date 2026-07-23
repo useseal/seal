@@ -38,13 +38,38 @@ export const auditEventTypeValues = [
   "policy.evaluated",
   "webhook.delivered",
   "webhook.failed",
+  "auth.password_reset",
+  "auth.password_changed",
+  "auth.email_changed",
+  "auth.sign_in_new_device",
 ] as const;
 export const AuditEventType = z.enum(auditEventTypeValues);
 export type AuditEventType = z.infer<typeof AuditEventType>;
 
+export const credentialAuditEventTypeValues = [
+  "auth.password_reset",
+  "auth.password_changed",
+  "auth.email_changed",
+  "auth.sign_in_new_device",
+] as const satisfies readonly AuditEventType[];
+export const CredentialAuditEventType = z.enum(credentialAuditEventTypeValues);
+export type CredentialAuditEventType = z.infer<typeof CredentialAuditEventType>;
+
 export const userRoleValues = ["admin", "reviewer", "dev"] as const;
 export const UserRole = z.enum(userRoleValues);
 export type UserRole = z.infer<typeof UserRole>;
+
+export const ROLE_LABEL: Record<UserRole, string> = {
+  admin: "Admin",
+  reviewer: "Reviewer",
+  dev: "Dev",
+};
+
+export const ROLE_DESCRIPTION: Record<UserRole, string> = {
+  admin: "Full access — manage team, keys, billing, and decide on requests.",
+  reviewer: "Can review and decide on approval requests.",
+  dev: "Can integrate agents and read; cannot decide or manage the org.",
+};
 
 export const planValues = ["free", "pro", "team", "enterprise"] as const;
 export const Plan = z.enum(planValues);
