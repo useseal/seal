@@ -5,8 +5,8 @@
 Please report security vulnerabilities privately. **Do not open a public issue
 for a security report.**
 
-Email **security@useseal.dev** (or, until that inbox is live, open a private
-GitHub Security Advisory on this repository). Include:
+Open a [private security advisory](https://github.com/useseal/seal/security/advisories/new)
+on this repository, or email **security@useseal.dev**. Include:
 
 - a description of the issue and its impact,
 - steps to reproduce (a proof of concept if possible),
@@ -21,10 +21,10 @@ fix before any public disclosure.
 The open-source artifacts in this repository:
 
 - `@seal-dev/sdk` — the client SDK,
-- `@seal-dev/mcp-proxy` — the self-hostable MCP approval gateway.
+- `@seal-dev/mcp-proxy` — the MCP approval gateway.
 
-The hosted cloud service (dashboard/API) is out of scope for this file; report
-issues affecting the hosted product to the same address.
+The hosted service at [useseal.dev](https://useseal.dev) is not in this
+repository, but report issues affecting it through the same channels.
 
 ## Supported versions
 
