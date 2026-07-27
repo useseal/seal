@@ -1,13 +1,11 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "jsx": "react-jsx",
-    "lib": ["ES2023", "DOM"],
     "rootDir": "src",
     "outDir": "./dist-tsc",
     "emitDeclarationOnly": true,
     "tsBuildInfoFile": "./dist-tsc/.tsbuildinfo"
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "include": ["src/**/*.ts"],
   "exclude": ["dist", "dist-tsc", "node_modules", "**/*.test.ts"]
 }
