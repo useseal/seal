@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+# Publishing is inherently serial per tag; never run two publishes for the same ref.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CI: "true"
+
+jobs:
+  publish:
+    name: publish OSS packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Required for npm provenance: the attestation is signed with this token and
+      # points back at this public repository, so anyone can check what produced the
+      # tarball they installed.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: "https://registry.npmjs.org"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Publish @seal-dev/sdk and @seal-dev/mcp-proxy
+        run: >-
+          pnpm --filter @seal-dev/sdk --filter @seal-dev/mcp-proxy
+          publish --access public --no-git-checks --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
