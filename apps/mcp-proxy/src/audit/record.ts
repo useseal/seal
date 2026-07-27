@@ -29,9 +29,8 @@ function toAppendInput(event: LocalGateEvent): AppendInput {
   return { type: event.type, data };
 }
 
-// Fire-and-forget by design: the gate must answer the agent at policy speed and must
-// never block on disk. A failed append is surfaced, never swallowed, but it does not
-// change the verdict — the log records history, it does not gate on it.
+// Fire-and-forget: the log records history, it does not gate on it, so a failed append
+// is surfaced but never changes a verdict.
 export function recordToAuditLog(
   log: LocalAuditLog,
   onError: (error: Error) => void,

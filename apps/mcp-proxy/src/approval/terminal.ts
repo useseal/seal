@@ -1,26 +1,18 @@
 import { createReadStream, createWriteStream } from "node:fs";
 import { createInterface } from "node:readline";
 
-import type { ApprovalRequestView, DecisionInput } from "@seal-dev/shared";
+import { controlCharsRegex, type ApprovalRequestView, type DecisionInput } from "@seal-dev/shared";
 
 import { presentApproval } from "./present.js";
 
 export const NO_TTY_MESSAGE =
   "no interactive terminal available for approval — run the proxy from a terminal, use an MCP client that supports elicitation, or switch to cloud mode for async approval";
 
-// Anything the agent sends is hostile: strip C0/C1 controls and the bidi/zero-width
-// range so a payload cannot move the cursor, repaint the prompt or hide text behind
-// an escape sequence before a human answers.
-const CONTROL_CHARS = new RegExp(
-  "[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F" +
-    "\u200B-\u200F\u2028-\u202E\u2060-\u2064\u2066-\u206F\uFEFF]",
-  "g",
-);
-
 const MAX_PROMPT_CHARS = 4000;
 
+// Tool arguments reach a human's screen here and come from the agent.
 export function sanitizeForTerminal(text: string, maxLen = MAX_PROMPT_CHARS): string {
-  const stripped = text.replace(/\r\n?/g, "\n").replace(CONTROL_CHARS, "");
+  const stripped = text.replace(/\r\n?/g, "\n").replace(controlCharsRegex(), "");
   return stripped.length > maxLen ? `${stripped.slice(0, maxLen - 1)}…` : stripped;
 }
 
@@ -30,9 +22,7 @@ export interface TerminalIo {
   close(): void;
 }
 
-// stdin/stdout are the MCP channel in stdio mode, so the prompt goes to the
-// controlling terminal instead. Returns undefined when there is none (CI, a daemon,
-// a detached agent) — the caller must then fail closed rather than hang.
+// stdin/stdout are the MCP channel in stdio mode, so the prompt cannot go there.
 export function openControllingTerminal(): TerminalIo | undefined {
   const [inPath, outPath] =
     process.platform === "win32" ? ["\\\\.\\CONIN$", "\\\\.\\CONOUT$"] : ["/dev/tty", "/dev/tty"];

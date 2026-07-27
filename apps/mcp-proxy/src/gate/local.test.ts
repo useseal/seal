@@ -149,14 +149,6 @@ describe("createLocalGate", () => {
     await expect(gate.wait("missing")).rejects.toThrow("No local approval missing");
   });
 
-  it("honours a caller-supplied default ttl", async () => {
-    const gate = createLocalGate({ policies: {}, defaultTtlSeconds: 10 });
-
-    const view = await gate.require(input);
-
-    expect(Date.parse(view.expiresAt ?? "") - Date.parse(view.createdAt)).toBe(10_000);
-  });
-
   it("returns a settled approval from wait without blocking", async () => {
     const gate = createLocalGate({
       policies: { refunds: policy({ rules: [{ when: [], then: "allow" }] }) },
@@ -172,12 +164,6 @@ describe("createLocalGate", () => {
     });
 
     await expect(gate.require(input)).rejects.toMatchObject({ kind: "rejected" });
-
-    const stored = gate.list();
-    expect(stored).toHaveLength(1);
-    expect(stored[0]?.view.status).toBe("rejected");
-    expect(stored[0]?.view.expiresAt).toBeNull();
-    expect(stored[0]?.verdict).toBe("deny");
   });
 
   it("settles a pending approval with the decider's verdict", async () => {
@@ -230,15 +216,5 @@ describe("createLocalGate", () => {
     await gate.decide(created.id, { verdict: "rejected" });
 
     expect(seen?.aborted).toBe(true);
-  });
-
-  it("records the policy verdict alongside the view", async () => {
-    const gate = createLocalGate({
-      policies: { refunds: policy({ rules: [{ when: [], then: "require_approval" }] }) },
-    });
-    const created = await gate.require(input);
-
-    expect(gate.get(created.id)?.verdict).toBe("require_approval");
-    expect(gate.list()).toHaveLength(1);
   });
 });

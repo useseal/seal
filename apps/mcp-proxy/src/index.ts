@@ -24,7 +24,6 @@ export {
   createLocalGate,
   DEFAULT_LOCAL_TTL_SECONDS,
   LocalGateError,
-  type LocalApproval,
   type LocalGate,
   type LocalGateOptions,
 } from "./gate/local.js";
@@ -33,18 +32,14 @@ export { applyDecision } from "./approval/resume.js";
 export {
   createTerminalDecider,
   openControllingTerminal,
-  sanitizeForTerminal,
   NO_TTY_MESSAGE,
   type Decider,
   type TerminalIo,
 } from "./approval/terminal.js";
 export {
   createLocalAuditLog,
-  parseAuditLog,
   readAuditLog,
   verifyAuditLog,
-  LOCAL_ACTOR,
-  LOCAL_ORG_ID,
   type AppendInput,
   type LocalAuditLog,
   type LocalAuditRecord,

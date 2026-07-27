@@ -140,10 +140,8 @@ function buildCloudGate(
 ): Result<BuiltGate, DomainError> {
   const seal = config.seal;
   if (!seal) return err(validationError('mode "cloud" requires a `seal` block'));
-  // Switching a local config to cloud is meant to be one added block, so a leftover
-  // policies map is tolerated — but never silently: in cloud mode policies live in the
-  // dashboard, and a stale local copy is exactly the sort of thing an operator assumes
-  // is still in force.
+  // Tolerated so the switch stays one added block, but never silently: an operator
+  // would assume a stale local policies map is still in force.
   if (config.policies && Object.keys(config.policies).length > 0) {
     warn(
       "cloud mode ignores the local `policies` map — policies come from the dashboard; remove it from the config to avoid confusion",
@@ -177,8 +175,7 @@ function buildLocalGate(
     );
   }
 
-  // No terminal means nothing can answer a pending approval, and the proxy would gate
-  // every call until it expired. Say so at startup instead of hanging at the first call.
+  // Nothing could answer a pending approval, so every call would gate until it expired.
   const openTerminal = deps.openTerminal ?? openControllingTerminal;
   const terminal = openTerminal();
   if (!terminal) return err(validationError(NO_TTY_MESSAGE));

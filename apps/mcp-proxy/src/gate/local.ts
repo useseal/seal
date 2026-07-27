@@ -21,7 +21,7 @@ export const DEFAULT_LOCAL_TTL_SECONDS = 300;
 // The interceptor reads `error.message` off a rejected gate call and turns it into the
 // JSON-RPC error shown to the agent; a non-Error rejection would silently degrade to
 // "Denied". CloudGate rejects with Error subclasses, so LocalGate must too.
-export type LocalGateErrorKind = "not_found" | "conflict" | "rejected" | "expired";
+export type LocalGateErrorKind = "not_found" | "conflict" | "rejected";
 
 export class LocalGateError extends Error {
   readonly kind: LocalGateErrorKind;
@@ -34,7 +34,6 @@ export class LocalGateError extends Error {
 
 export interface LocalGateOptions {
   readonly policies: Readonly<Record<string, PolicyDefinition>>;
-  readonly defaultTtlSeconds?: number;
   readonly now?: () => number;
   readonly decider?: Decider;
   readonly onEvent?: (event: LocalGateEvent) => void;
@@ -52,20 +51,11 @@ export type LocalGateEvent =
   | { readonly type: "approval.decided"; readonly view: ApprovalRequestView }
   | { readonly type: "approval.expired"; readonly view: ApprovalRequestView };
 
-export interface LocalApproval {
-  readonly view: ApprovalRequestView;
-  readonly verdict: PolicyResult["verdict"];
-}
-
-export interface LocalGate extends ApprovalGate {
-  get(approvalId: string): LocalApproval | undefined;
-  list(): readonly LocalApproval[];
-}
+export type LocalGate = ApprovalGate;
 
 interface Entry {
   view: ApprovalRequestView;
   abort: AbortController;
-  verdict: PolicyResult["verdict"];
   expiresAtMs: number | undefined;
   waiters: ((view: ApprovalRequestView) => void)[];
   timer: NodeJS.Timeout | undefined;
@@ -138,8 +128,7 @@ export function createLocalGate(options: LocalGateOptions): LocalGate {
         ? evaluate(policy, toPolicyInput(input))
         : { verdict: FAIL_CLOSED_VERDICT, matchedRuleIndex: -1, applied: false, trace: [] };
 
-      const ttlSeconds =
-        policy?.approvers.timeoutSeconds ?? options.defaultTtlSeconds ?? DEFAULT_LOCAL_TTL_SECONDS;
+      const ttlSeconds = policy?.approvers.timeoutSeconds ?? DEFAULT_LOCAL_TTL_SECONDS;
       const createdAtMs = now();
       const settled = result.verdict !== "require_approval";
       const expiresAtMs = settled ? undefined : createdAtMs + ttlSeconds * 1000;
@@ -158,7 +147,6 @@ export function createLocalGate(options: LocalGateOptions): LocalGate {
       const entry: Entry = {
         view,
         abort: new AbortController(),
-        verdict: result.verdict,
         expiresAtMs,
         waiters: [],
         timer: undefined,
@@ -211,15 +199,6 @@ export function createLocalGate(options: LocalGateOptions): LocalGate {
         editedPayload: input.editedPayload ?? null,
       });
       return Promise.resolve(entry.view);
-    },
-
-    get(approvalId: string): LocalApproval | undefined {
-      const entry = entries.get(approvalId);
-      return entry ? { view: entry.view, verdict: entry.verdict } : undefined;
-    },
-
-    list(): readonly LocalApproval[] {
-      return [...entries.values()].map((e) => ({ view: e.view, verdict: e.verdict }));
     },
   };
 }

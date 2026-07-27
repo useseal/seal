@@ -11,10 +11,10 @@ import {
   type VerifyChainResult,
 } from "@seal-dev/shared";
 
-// The cloud scopes the chain by organisation; a local log has no tenants, but the
-// hash preimage binds orgId, so it needs a stable value to bind to.
-export const LOCAL_ORG_ID = "local";
-export const LOCAL_ACTOR = "local";
+// The hash preimage binds orgId and actor; a local log has neither, so it binds to a
+// stable placeholder rather than changing the preimage between local and hosted chains.
+const LOCAL_ORG_ID = "local";
+const LOCAL_ACTOR = "local";
 
 export interface LocalAuditRecord extends ChainRow {
   readonly createdAt: string;
@@ -23,7 +23,6 @@ export interface LocalAuditRecord extends ChainRow {
 export interface AppendInput {
   readonly type: AuditEventType;
   readonly data: JsonObject;
-  readonly actor?: string;
 }
 
 export interface LocalAuditLog {
@@ -32,7 +31,6 @@ export interface LocalAuditLog {
 
 export interface LocalAuditLogOptions {
   readonly path: string;
-  readonly now?: () => number;
 }
 
 export function parseAuditLog(contents: string): LocalAuditRecord[] {
@@ -59,7 +57,6 @@ export async function verifyAuditLog(path: string): Promise<VerifyChainResult> {
 }
 
 export function createLocalAuditLog(options: LocalAuditLogOptions): LocalAuditLog {
-  const now = options.now ?? Date.now;
   let seq = 0;
   let prevHash = GENESIS_PREV_HASH;
 
@@ -77,10 +74,15 @@ export function createLocalAuditLog(options: LocalAuditLogOptions): LocalAuditLo
     append(input: AppendInput): Promise<LocalAuditRecord> {
       const run = queue.then(async () => {
         const next = seq + 1;
-        const actor = input.actor ?? LOCAL_ACTOR;
         const hash = computeHash(
           prevHash,
-          { seq: next, orgId: LOCAL_ORG_ID, type: input.type, actor, data: input.data },
+          {
+            seq: next,
+            orgId: LOCAL_ORG_ID,
+            type: input.type,
+            actor: LOCAL_ACTOR,
+            data: input.data,
+          },
           CURRENT_HASH_VERSION,
         );
         const record: LocalAuditRecord = {
@@ -90,9 +92,9 @@ export function createLocalAuditLog(options: LocalAuditLogOptions): LocalAuditLo
           hash,
           hashVersion: CURRENT_HASH_VERSION,
           type: input.type,
-          actor,
+          actor: LOCAL_ACTOR,
           data: input.data,
-          createdAt: new Date(now()).toISOString(),
+          createdAt: new Date().toISOString(),
         };
         await appendFile(options.path, `${JSON.stringify(record)}\n`, "utf8");
         seq = next;
