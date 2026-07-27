@@ -1,0 +1,164 @@
+import { randomUUID } from "node:crypto";
+
+import {
+  APPROVAL_TRANSITIONS,
+  evaluate,
+  FAIL_CLOSED_VERDICT,
+  type ApprovalRequestInput,
+  type ApprovalRequestView,
+  type ApprovalStatus,
+  type DecisionInput,
+  type PolicyDefinition,
+  type PolicyInput,
+  type PolicyResult,
+} from "@seal-dev/shared";
+
+import type { ApprovalGate } from "../interceptor/tools-call.js";
+
+export const DEFAULT_LOCAL_TTL_SECONDS = 300;
+
+// The interceptor reads `error.message` off a rejected gate call and turns it into the
+// JSON-RPC error shown to the agent; a non-Error rejection would silently degrade to
+// "Denied". CloudGate rejects with Error subclasses, so LocalGate must too.
+export class LocalGateError extends Error {
+  readonly kind: "not_found" | "conflict";
+  constructor(kind: "not_found" | "conflict", message: string) {
+    super(message);
+    this.name = "LocalGateError";
+    this.kind = kind;
+  }
+}
+
+export interface LocalGateOptions {
+  readonly policies: Readonly<Record<string, PolicyDefinition>>;
+  readonly defaultTtlSeconds?: number;
+  readonly now?: () => number;
+}
+
+export interface LocalApproval {
+  readonly view: ApprovalRequestView;
+  readonly verdict: PolicyResult["verdict"];
+}
+
+export interface LocalGate extends ApprovalGate {
+  get(approvalId: string): LocalApproval | undefined;
+  list(): readonly LocalApproval[];
+}
+
+interface Entry {
+  view: ApprovalRequestView;
+  verdict: PolicyResult["verdict"];
+  expiresAtMs: number | undefined;
+  waiters: ((view: ApprovalRequestView) => void)[];
+  timer: NodeJS.Timeout | undefined;
+}
+
+function toPolicyInput(input: ApprovalRequestInput): PolicyInput {
+  return {
+    action: input.action,
+    payload: input.payload,
+    ...(input.agent !== undefined ? { agent: input.agent } : {}),
+    ...(input.context !== undefined ? { context: input.context } : {}),
+  };
+}
+
+export function createLocalGate(options: LocalGateOptions): LocalGate {
+  const now = options.now ?? Date.now;
+  const entries = new Map<string, Entry>();
+
+  const settle = (entry: Entry, status: ApprovalStatus, patch: Partial<ApprovalRequestView>) => {
+    if (entry.timer) clearTimeout(entry.timer);
+    entry.timer = undefined;
+    entry.view = { ...entry.view, ...patch, status };
+    const waiters = entry.waiters;
+    entry.waiters = [];
+    for (const resolve of waiters) resolve(entry.view);
+  };
+
+  const armExpiry = (entry: Entry) => {
+    if (entry.expiresAtMs === undefined) return;
+    const ms = entry.expiresAtMs - now();
+    if (ms <= 0) {
+      settle(entry, "expired", {});
+      return;
+    }
+    entry.timer = setTimeout(() => settle(entry, "expired", {}), ms);
+    entry.timer.unref?.();
+  };
+
+  return {
+    require(input: ApprovalRequestInput): Promise<ApprovalRequestView> {
+      const policy = options.policies[input.policyKey];
+      const result: PolicyResult = policy
+        ? evaluate(policy, toPolicyInput(input))
+        : { verdict: FAIL_CLOSED_VERDICT, matchedRuleIndex: -1, applied: false, trace: [] };
+
+      const ttlSeconds =
+        policy?.approvers.timeoutSeconds ?? options.defaultTtlSeconds ?? DEFAULT_LOCAL_TTL_SECONDS;
+      const createdAtMs = now();
+      const autoApproved = result.verdict === "allow";
+      const expiresAtMs = autoApproved ? undefined : createdAtMs + ttlSeconds * 1000;
+
+      const view: ApprovalRequestView = {
+        id: randomUUID(),
+        status: autoApproved ? "approved" : "pending",
+        action: input.action,
+        payload: input.payload,
+        ...(input.context !== undefined ? { context: input.context } : {}),
+        createdAt: new Date(createdAtMs).toISOString(),
+        expiresAt: expiresAtMs === undefined ? null : new Date(expiresAtMs).toISOString(),
+        unresolvedPolicyKey: policy ? null : input.policyKey,
+      };
+
+      const entry: Entry = {
+        view,
+        verdict: result.verdict,
+        expiresAtMs,
+        waiters: [],
+        timer: undefined,
+      };
+      entries.set(view.id, entry);
+      if (!autoApproved) armExpiry(entry);
+
+      return Promise.resolve(entry.view);
+    },
+
+    wait(approvalId: string): Promise<ApprovalRequestView> {
+      const entry = entries.get(approvalId);
+      if (!entry) {
+        return Promise.reject(new LocalGateError("not_found", `No local approval ${approvalId}`));
+      }
+      if (entry.view.status !== "pending") return Promise.resolve(entry.view);
+      return new Promise((resolve) => entry.waiters.push(resolve));
+    },
+
+    decide(approvalId: string, input: DecisionInput): Promise<ApprovalRequestView> {
+      const entry = entries.get(approvalId);
+      if (!entry) {
+        return Promise.reject(new LocalGateError("not_found", `No local approval ${approvalId}`));
+      }
+
+      const target: ApprovalStatus = input.verdict === "approved" ? "approved" : "rejected";
+      if (!APPROVAL_TRANSITIONS[entry.view.status].includes(target)) {
+        return Promise.reject(
+          new LocalGateError("conflict", `Cannot decide an approval that is ${entry.view.status}`),
+        );
+      }
+
+      settle(entry, target, {
+        feedback: input.feedback ?? null,
+        editedPayload: input.editedPayload ?? null,
+      });
+      return Promise.resolve(entry.view);
+    },
+
+    get(approvalId: string): LocalApproval | undefined {
+      const entry = entries.get(approvalId);
+      return entry ? { view: entry.view, verdict: entry.verdict } : undefined;
+    },
+
+    list(): readonly LocalApproval[] {
+      return [...entries.values()].map((e) => ({ view: e.view, verdict: e.verdict }));
+    },
+  };
+}

@@ -19,6 +19,14 @@ export {
   type ApprovalGate,
   type Interceptor,
 } from "./interceptor/tools-call.js";
+export {
+  createLocalGate,
+  DEFAULT_LOCAL_TTL_SECONDS,
+  LocalGateError,
+  type LocalApproval,
+  type LocalGate,
+  type LocalGateOptions,
+} from "./gate/local.js";
 export { DEFAULT_ASYNC_MODE, pendingResult, type AsyncMode } from "./approval/async.js";
 export { applyDecision } from "./approval/resume.js";
 export { defineConfig } from "./config/define.js";
