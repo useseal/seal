@@ -166,13 +166,27 @@ describe("createLocalGate", () => {
     await expect(gate.wait(created.id)).resolves.toMatchObject({ status: "approved" });
   });
 
-  it("records the policy verdict alongside the view", async () => {
+  it("rejects immediately when the policy denies", async () => {
     const gate = createLocalGate({
       policies: { refunds: policy({ rules: [{ when: [], then: "deny" }] }) },
     });
+
+    await expect(gate.require(input)).rejects.toMatchObject({ kind: "rejected" });
+
+    const stored = gate.list();
+    expect(stored).toHaveLength(1);
+    expect(stored[0]?.view.status).toBe("rejected");
+    expect(stored[0]?.view.expiresAt).toBeNull();
+    expect(stored[0]?.verdict).toBe("deny");
+  });
+
+  it("records the policy verdict alongside the view", async () => {
+    const gate = createLocalGate({
+      policies: { refunds: policy({ rules: [{ when: [], then: "require_approval" }] }) },
+    });
     const created = await gate.require(input);
 
-    expect(gate.get(created.id)?.verdict).toBe("deny");
+    expect(gate.get(created.id)?.verdict).toBe("require_approval");
     expect(gate.list()).toHaveLength(1);
   });
 });

@@ -161,6 +161,13 @@ export function createToolsCallInterceptor(options: ToolsCallInterceptorOptions)
         return;
       }
 
+      // A policy that denies settles the request immediately; never ask a human to
+      // confirm a decision the policy already made.
+      if (created.status === "rejected" || created.status === "expired") {
+        respondError(id, DENY_CODE, `Approval not granted (${created.status})`);
+        return;
+      }
+
       if (elicitationCapable) {
         await runInline(message, id, created);
         return;

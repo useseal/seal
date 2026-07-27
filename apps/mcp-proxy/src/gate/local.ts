@@ -20,9 +20,11 @@ export const DEFAULT_LOCAL_TTL_SECONDS = 300;
 // The interceptor reads `error.message` off a rejected gate call and turns it into the
 // JSON-RPC error shown to the agent; a non-Error rejection would silently degrade to
 // "Denied". CloudGate rejects with Error subclasses, so LocalGate must too.
+export type LocalGateErrorKind = "not_found" | "conflict" | "rejected" | "expired";
+
 export class LocalGateError extends Error {
-  readonly kind: "not_found" | "conflict";
-  constructor(kind: "not_found" | "conflict", message: string) {
+  readonly kind: LocalGateErrorKind;
+  constructor(kind: LocalGateErrorKind, message: string) {
     super(message);
     this.name = "LocalGateError";
     this.kind = kind;
@@ -96,12 +98,12 @@ export function createLocalGate(options: LocalGateOptions): LocalGate {
       const ttlSeconds =
         policy?.approvers.timeoutSeconds ?? options.defaultTtlSeconds ?? DEFAULT_LOCAL_TTL_SECONDS;
       const createdAtMs = now();
-      const autoApproved = result.verdict === "allow";
-      const expiresAtMs = autoApproved ? undefined : createdAtMs + ttlSeconds * 1000;
+      const settled = result.verdict !== "require_approval";
+      const expiresAtMs = settled ? undefined : createdAtMs + ttlSeconds * 1000;
 
       const view: ApprovalRequestView = {
         id: randomUUID(),
-        status: autoApproved ? "approved" : "pending",
+        status: result.verdict === "allow" ? "approved" : settled ? "rejected" : "pending",
         action: input.action,
         payload: input.payload,
         ...(input.context !== undefined ? { context: input.context } : {}),
@@ -118,8 +120,11 @@ export function createLocalGate(options: LocalGateOptions): LocalGate {
         timer: undefined,
       };
       entries.set(view.id, entry);
-      if (!autoApproved) armExpiry(entry);
+      if (!settled) armExpiry(entry);
 
+      if (entry.view.status === "rejected") {
+        return Promise.reject(new LocalGateError("rejected", "Approval was rejected"));
+      }
       return Promise.resolve(entry.view);
     },
 
