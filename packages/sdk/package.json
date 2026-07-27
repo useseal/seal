@@ -1,6 +1,6 @@
 {
   "name": "@seal-dev/sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Client SDK for the Seal approval API: gate.require(), resume(), and verifyWebhook().",
   "license": "Apache-2.0",

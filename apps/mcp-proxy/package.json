@@ -1,6 +1,6 @@
 {
   "name": "@seal-dev/mcp-proxy",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Self-hostable MCP-native approval gateway: a transparent proxy that gates tools/call on the Seal approval engine.",
   "license": "Apache-2.0",
