@@ -1,160 +1,187 @@
 # @seal-dev/mcp-proxy
 
-MCP-native approval gateway. A transparent proxy between an MCP client and one upstream
-MCP server: it relays every method untouched — including the server→client requests
-(`elicitation/create`, `sampling/createMessage`) that single-direction gateways drop — so
-later phases can gate `tools/call` on the approval engine without changing the agent's code.
-
-**Phase 3.5 (this package): relay + `tools/call` gating + async fallback + inline elicitation
-approval + declarative `seal.config.ts`.**
-
-## What works today
-
-- **Transparent bidirectional relay** (`proxy/relay.ts`, `proxy/session.ts`) — a raw JSON-RPC
-  message pump between two transports. Client capabilities propagate on `initialize` because the
-  relay is transparent; server→client requests round-trip correctly (proven in `session.test.ts`).
-- **`tools/call` interception** (`interceptor/`) — when a policy is configured, only `tools/call`
-  is gated (all other methods relay untouched). Each call is evaluated against the Phase 1 approval
-  API (`gate.require`, which runs the policy engine and audits): **approved** → forwarded upstream
-  (with the reviewer's edited payload when present), **rejected/expired/error** → MCP error
-  (fail-closed, deny). `tools/list` descriptions are sanitized (control/invisible characters
-  stripped) to blunt tool-poisoning.
-- **Inline elicitation approval** (`approval/inline.ts`, `approval/present.ts`) — when the client
-  advertised the `elicitation` capability on `initialize`, a gated call is approved **in-session**:
-  the proxy emits `elicitation/create` (proposal → context ordering) and awaits the response, bounded
-  by the policy `timeout_s`. `accept` → submits an `approved` decision to Phase 1 and relays upstream;
-  `decline`/`cancel`/timeout → deny. The decision is recorded through the same Phase 1 flow
-  (Decision + AuditEvent) as a dashboard or Slack decision — one decision shape. Form mode requests
-  **no** input fields, so no sensitive data is ever solicited (§7).
-- **Async approval fallback** (`approval/async.ts`) — when the client can't approve inline, the proxy
-  behaves per `SEAL_ASYNC_MODE`: **hold** (default) blocks the `tools/call` on the Phase 1
-  long-poll until the decision lands (bounded by the policy `timeout_s`; expiry/reject → deny), then
-  relays the approved (possibly edited) call upstream; **pending** returns a structured pending result
-  with the approval id immediately so the agent can resume later via the SDK. No proxy-local state or
-  timeout — the Phase 1 approval + timeout machinery is the single source of truth.
-- **Upstream transports** (`transports/upstream.ts`) — stdio (spawns a local MCP server) and
-  Streamable HTTP.
-- **Client-facing transports** — stdio (`server/stdio.ts`, proxy launched by the client) and
-  Streamable HTTP with per-session routing (`server/http.ts`).
-- **Lifecycle** — a single, idempotent session close; send/transport errors tear the session down
-  instead of hanging. The relay deliberately does not recursively close its peer (that double-close
-  deadlocks teardown).
-
-## Enabling policy gating
-
-Set the Seal API credentials; without them the proxy runs as a pure relay (no gating):
+An MCP-native approval gateway. It sits between an MCP client and an upstream MCP server,
+relays every method untouched, and pauses `tools/call` when a policy says a human should
+look first. The agent's code does not change.
 
 ```sh
-export SEAL_API_URL=https://api.example.com
-export SEAL_API_KEY=sk_...          # scopes: approvals:write, approvals:decide (inline)
-export SEAL_POLICY_KEY=wire-transfers
-export SEAL_ASYNC_MODE=hold         # hold (default) | pending
+npx @seal-dev/mcp-proxy --config seal.config.ts
 ```
 
-Inline elicitation approval submits decisions to `POST /v1/approvals/:id/decision`, which requires
-the `approvals:decide` scope. Grant it only on keys used by a proxy that approves in-session; a
-create-only key (`approvals:write`) still works for the async fallback paths.
+No account, no network, no card.
 
-## Declarative config (`seal.config.ts`)
+## Quickstart
 
-Instead of the env/flag wiring, declare upstreams and their policy bindings in a typed config
-file at the working directory. `.ts`, `.mjs`, `.js`, `.cjs`, and `.json` are all supported.
+Write `seal.config.json` (or `.ts`, `.mjs`, `.js`, `.cjs`) next to your project:
 
-```ts
-import { defineConfig } from "@seal-dev/mcp-proxy";
-
-export default defineConfig({
-  seal: {
-    apiUrl: "https://api.example.com",
-    apiKeyEnv: "SEAL_API_KEY", // env var holding the key — never the key itself
+```json
+{
+  "policies": {
+    "refunds": {
+      "match": {},
+      "rules": [
+        { "when": [{ "field": "payload.amount", "op": "lt", "value": 100 }], "then": "allow" },
+        { "when": [{ "field": "payload.amount", "op": "gt", "value": 10000 }], "then": "deny" },
+        { "when": [], "then": "require_approval" }
+      ],
+      "approvers": { "channel": "dashboard", "timeoutSeconds": 300 }
+    }
   },
-  asyncMode: "hold", // hold (default) | pending
-  upstreams: [
+  "auditPath": "seal-audit.jsonl",
+  "upstreams": [
     {
-      name: "github",
-      transport: "stdio",
-      command: "npx",
-      args: ["-y", "@modelcontextprotocol/server-github"],
-      envPassthrough: ["GITHUB_TOKEN"], // forwarded from the proxy's own env, server-side
-      policyKey: "destructive-repo-ops",
-    },
-    {
-      name: "payments",
-      transport: "http",
-      url: "https://payments.example.com/mcp",
-      auth: { header: "authorization", valueEnv: "PAYMENTS_TOKEN" }, // resolved server-side
-      policyKey: "high-value-payments",
-    },
-  ],
-});
+      "name": "payments",
+      "transport": "stdio",
+      "command": "npx",
+      "args": ["-y", "@your/payments-mcp"],
+      "policyKey": "refunds"
+    }
+  ]
+}
 ```
 
-**Per-tool policy** — `policyKey` may be a single string (governs every `tools/call` the upstream
-relays) or a map that gates each tool by its own policy:
+Point your MCP client at `npx @seal-dev/mcp-proxy` instead of the upstream server. Small
+refunds go straight through. Large ones are refused. Everything in between stops and asks
+you in the terminal:
 
-```ts
-policyKey: {
-  default: "read-only",              // optional; applies to any tool not listed below
-  overrides: {
-    "git.push": "destructive-repo-ops",
-    "git.reset": "destructive-repo-ops",
-  },
-},
+```
+────────────────────────────────────────────────────────────
+Approve tool call `create_refund`?
+
+Arguments:
+{
+  "amount": 4200
+}
+
+[a] approve   [r] reject   (anything else rejects)
+>
 ```
 
-A tool that resolves to no policy key (not in `overrides`, no `default` set) **fails closed** — the
-call is denied, never relayed. A map with neither a `default` nor any override is rejected at boot.
-
-Run it (one process fronts one upstream; pick by name when the config declares several):
+Every evaluation, request and decision is appended to `seal-audit.jsonl`, hash-chained:
 
 ```sh
-seal-mcp-proxy                       # auto-discovers ./seal.config.* ; single upstream
-seal-mcp-proxy --upstream github     # select an upstream by name
-seal-mcp-proxy --config ./ci.config.ts --upstream payments --port 9000
+npx @seal-dev/mcp-proxy --verify seal-audit.jsonl
+# audit chain intact — 6 events in seal-audit.jsonl
 ```
 
-**Precedence** (deterministic): an explicit `--config <path>` wins; otherwise a `seal.config.*`
-discovered in the working directory is used; otherwise the proxy falls back to the legacy
-`SEAL_*` env + `--upstream-*` flags. When a config file is used, the env/flag path is ignored
-(except `--port`, which overrides the config `port`). A malformed config **fails to boot** with a
-specific error — it never starts in a permissive state.
+Editing or deleting a record breaks the chain and `--verify` exits non-zero.
 
-**Server-side upstream auth** (§7 confused-deputy): upstream credentials are named by env var
-(`envPassthrough`, `auth.valueEnv`) and resolved from the proxy's own environment at startup —
-never sourced from the calling agent. A missing referenced env var fails startup.
+## Policies
 
-**Cloud (dashboard):** operators can register the same upstream + policy binding in the dashboard
-(`Settings → MCP`, admin-gated, org-scoped) — the same config shape, persisted server-side.
+`rules` is an ordered list; the first rule whose `when` conditions all pass wins. A rule
+with an empty `when` always passes — use it as the catch-all. `then` is one of:
 
-## Usage
+| Verdict            | Effect                                                          |
+| ------------------ | --------------------------------------------------------------- |
+| `allow`            | Forwarded upstream immediately                                  |
+| `deny`             | Refused immediately; the call never reaches the upstream        |
+| `require_approval` | Paused until a human decides, or until `timeoutSeconds` elapses |
+
+If no rule matches, or the tool resolves to no policy at all, the verdict is
+`require_approval`. Conditions read a dot-path against the request — `payload.amount`,
+`context.tier`, `action`, `agent` — with `eq`, `neq`, `gt`, `lt`, `contains` and `regex`.
+A missing field never passes.
+
+**Per-tool policy** — `policyKey` may be one string for every call the upstream relays, or
+a map:
+
+```jsonc
+"policyKey": {
+  "default": "read-only",
+  "overrides": { "git.push": "destructive", "git.reset": "destructive" }
+}
+```
+
+A tool that resolves to no policy key fails closed. A map with neither a `default` nor any
+override is rejected at boot.
+
+## Fail-closed, by construction
+
+- An unknown, missing or malformed input yields the safe verdict, never the permissive one.
+- Only `a` approves at the prompt. Every other line, including an empty one, rejects.
+- A decision that never arrives expires, and an expired request is refused.
+- A config with no `policies`, or no controlling terminal to answer on, refuses to start
+  rather than gating every call until it times out.
+- Tool descriptions from the upstream are untrusted (tool poisoning) and are sanitised
+  before display. So are the arguments shown at the prompt: control, bidi and zero-width
+  characters are stripped so a payload cannot move the cursor, repaint the prompt, or hide
+  text behind an escape sequence.
+
+## How the approval reaches you
+
+1. **Inline elicitation** — if your MCP client advertised the `elicitation` capability on
+   `initialize`, the proxy asks through the client itself, in-session. Form mode requests no
+   input fields, so no sensitive data is ever solicited.
+2. **The controlling terminal** — otherwise the prompt above. In stdio mode stdin and stdout
+   are the MCP channel, so the proxy opens the controlling terminal (`/dev/tty`, `CONIN$` on
+   Windows) rather than corrupting the protocol.
+3. **Neither** — if there is no terminal and the client cannot elicit, the proxy says so at
+   startup instead of hanging. That is the point where the hosted product starts to matter.
+
+## Running it
 
 ```sh
-# stdio client-facing (the client launches the proxy), stdio upstream
-seal-mcp-proxy --upstream-command node --upstream-arg ./my-mcp-server.js
-
-# HTTP upstream
-seal-mcp-proxy --upstream-url http://localhost:8080/mcp
-
-# Streamable HTTP client-facing on :9000
-seal-mcp-proxy --port 9000 --upstream-url http://localhost:8080/mcp
+npx @seal-dev/mcp-proxy                        # auto-discovers ./seal.config.*
+npx @seal-dev/mcp-proxy --upstream payments    # pick one when the config declares several
+npx @seal-dev/mcp-proxy --config ./ci.config.ts --port 9000
+npx @seal-dev/mcp-proxy --verify seal-audit.jsonl
 ```
 
-The flags above are the legacy fallback; prefer `seal.config.ts` (above) for real deployments.
+One process fronts one upstream. Client-facing transports are stdio (the client launches the
+proxy) and Streamable HTTP with per-session routing; upstreams may be stdio or Streamable
+HTTP. A malformed config fails to boot with a specific error — it never starts permissive.
 
-## Known refinements (tracked for 3.2+)
+Upstream credentials are named by env var (`envPassthrough`, `auth.valueEnv`) and resolved
+from the proxy's own environment. They are never sourced from the calling agent, never
+stored and never logged.
 
-- Inline approval elicitation is validated end-to-end over Streamable HTTP against a real MCP client:
-  the gate's `elicitation/create` is associated with the in-flight `tools/call` via `relatedRequestId`
-  so it streams on that request's SSE. Relaying an _upstream-initiated_ server→client request
-  (an upstream that elicits/samples on its own) over HTTP still lacks that association and is a
-  follow-up; it works today over stdio and is proven transport-agnostically via InMemory.
-- No credential passthrough to upstreams (PROJECT.md §7) is enforced by construction; upstream auth
-  is configured server-side via `envPassthrough` / `auth.valueEnv`.
+## When one machine stops being enough
+
+Local mode is one developer at one terminal, and it is complete for that: policy, approval,
+audit, verification. It has no server, so there are things it structurally cannot do — a
+second person approving, an agent running in CI with nobody at the terminal, an auditor who
+needs more than a JSONL file on your laptop.
+
+Adding a `seal` block switches the same config to the hosted product at
+[useseal.dev](https://useseal.dev); approvals then arrive over Slack, email or the review
+dashboard, and the audit trail is hosted and exportable.
+
+```jsonc
+{
+  "seal": { "apiUrl": "https://api.useseal.dev", "apiKeyEnv": "SEAL_API_KEY" },
+  "asyncMode": "hold", // hold (default) blocks the call; pending returns an id to resume
+  "upstreams": [...]
+}
+```
+
+Nothing in this package is switched off when you do. `mode` is inferred from the config: a
+`seal` block means cloud, its absence means local, and declaring one while asserting the
+other is a validation error rather than a silent precedence rule. In cloud mode policies
+live in the dashboard, so a leftover local `policies` map is ignored — the proxy warns
+rather than letting you believe it is still in force.
+
+Inline elicitation in cloud mode submits decisions to `POST /v1/approvals/:id/decision`,
+which needs the `approvals:decide` scope. Grant it only to a proxy that approves in-session;
+a create-only key (`approvals:write`) still covers the async paths.
+
+## What the relay guarantees
+
+A raw JSON-RPC pump between two transports. Client capabilities propagate on `initialize`
+because the relay is transparent, and server→client requests (`elicitation/create`,
+`sampling/createMessage`) round-trip instead of being dropped — which is what separates a
+gateway from a one-way proxy. Session close is single and idempotent; send and transport
+errors tear the session down rather than hanging.
+
+Known gap: relaying an _upstream-initiated_ server→client request over Streamable HTTP still
+lacks the `relatedRequestId` association that the gate's own `elicitation/create` has. It
+works today over stdio and is proven transport-agnostically in tests.
 
 ## Scripts
 
-| Script           | Purpose                     |
-| ---------------- | --------------------------- |
-| `pnpm build`     | Bundle with tsup            |
-| `pnpm typecheck` | `tsc -b`                    |
-| `pnpm test`      | Vitest (relay + transports) |
+| Script           | Purpose          |
+| ---------------- | ---------------- |
+| `pnpm build`     | Bundle with tsup |
+| `pnpm typecheck` | `tsc -b`         |
+| `pnpm test`      | Vitest           |
+
+Apache-2.0.

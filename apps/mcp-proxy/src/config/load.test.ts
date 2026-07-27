@@ -264,3 +264,52 @@ describe("local mode", () => {
     expect(parsed.success).toBe(false);
   });
 });
+
+describe("switching modes", () => {
+  const upstreams = [{ name: "git", transport: "stdio", command: "git-mcp", policyKey: "default" }];
+  const policies = {
+    default: {
+      match: {},
+      rules: [{ when: [], then: "require_approval" }],
+      approvers: { channel: "dashboard", timeoutSeconds: 60 },
+    },
+  };
+
+  it("turns a local config into a cloud one by adding the seal block alone", () => {
+    const local = parse({ policies, upstreams });
+    const cloud = parse({
+      policies,
+      upstreams,
+      seal: { apiUrl: "https://api.example.com", apiKeyEnv: "SEAL_KEY" },
+    });
+
+    expect(local.mode).toBe("local");
+    expect(cloud.mode).toBe("cloud");
+
+    const res = buildGate(cloud, { SEAL_KEY: "sk_live" }, { onWarn: () => undefined });
+    expect(res.ok).toBe(true);
+  });
+
+  it("warns that cloud mode ignores a leftover policies map", () => {
+    const warnings: string[] = [];
+    buildGate(
+      parse({
+        policies,
+        upstreams,
+        seal: { apiUrl: "https://api.example.com", apiKeyEnv: "SEAL_KEY" },
+      }),
+      { SEAL_KEY: "sk_live" },
+      { onWarn: (m) => warnings.push(m) },
+    );
+
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("dashboard");
+  });
+
+  it("stays quiet when a cloud config carries no policies map", () => {
+    const warnings: string[] = [];
+    buildGate(stdioConfig(), { SEAL_KEY: "sk_live" }, { onWarn: (m) => warnings.push(m) });
+
+    expect(warnings).toEqual([]);
+  });
+});

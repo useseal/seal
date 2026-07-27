@@ -136,9 +136,19 @@ function buildSpec(
 function buildCloudGate(
   config: SealProxyConfigType,
   env: NodeJS.ProcessEnv,
+  warn: (message: string) => void,
 ): Result<BuiltGate, DomainError> {
   const seal = config.seal;
   if (!seal) return err(validationError('mode "cloud" requires a `seal` block'));
+  // Switching a local config to cloud is meant to be one added block, so a leftover
+  // policies map is tolerated — but never silently: in cloud mode policies live in the
+  // dashboard, and a stale local copy is exactly the sort of thing an operator assumes
+  // is still in force.
+  if (config.policies && Object.keys(config.policies).length > 0) {
+    warn(
+      "cloud mode ignores the local `policies` map — policies come from the dashboard; remove it from the config to avoid confusion",
+    );
+  }
   const apiKey = env[seal.apiKeyEnv];
   if (!apiKey) return err(validationError(`Missing env var ${seal.apiKeyEnv} (seal API key)`));
   return ok({
@@ -151,6 +161,7 @@ function buildCloudGate(
 export interface LocalGateDeps {
   openTerminal?: () => TerminalIo | undefined;
   onError?: (error: Error) => void;
+  onWarn?: (message: string) => void;
 }
 
 function buildLocalGate(
@@ -189,7 +200,8 @@ export function buildGate(
   env: NodeJS.ProcessEnv = process.env,
   deps: LocalGateDeps = {},
 ): Result<BuiltGate, DomainError> {
-  return config.mode === "cloud" ? buildCloudGate(config, env) : buildLocalGate(config, deps);
+  const warn = deps.onWarn ?? ((message: string) => console.error(`[seal] ${message}`));
+  return config.mode === "cloud" ? buildCloudGate(config, env, warn) : buildLocalGate(config, deps);
 }
 
 export interface GateDeps {
