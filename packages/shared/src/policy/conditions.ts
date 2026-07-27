@@ -1,6 +1,7 @@
-import { canonicalize, type PolicyCondition, type PolicyInput } from "@seal-dev/shared";
+import { canonicalize } from "../canonicalize.js";
+import type { PolicyCondition, PolicyInput } from "../schemas/policy.js";
 
-import { safeRegexTest } from "./policy.regex.js";
+import { safeRegexTest } from "./regex.js";
 
 export function getByPath(input: unknown, path: string): unknown {
   let cur: unknown = input;

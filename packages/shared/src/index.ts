@@ -15,3 +15,8 @@ export * from "./schemas/proxy-config.js";
 export * from "./schemas/retention.js";
 export * from "./schemas/credentials.js";
 export * from "./webhook-signature.js";
+export * from "./policy/engine.js";
+export * from "./policy/conditions.js";
+export * from "./policy/match.js";
+export * from "./policy/regex.js";
+export * from "./audit/hash.js";

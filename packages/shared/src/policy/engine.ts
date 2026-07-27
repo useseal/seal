@@ -1,13 +1,13 @@
+import type { PolicyVerdict } from "../schemas/enums.js";
 import type {
   PolicyDefinition,
   PolicyInput,
   PolicyResult,
   PolicyRuleTrace,
-  PolicyVerdict,
-} from "@seal-dev/shared";
+} from "../schemas/policy.js";
 
-import { evaluateCondition } from "./policy.conditions.js";
-import { matchPolicy } from "./policy.match.js";
+import { evaluateCondition } from "./conditions.js";
+import { matchPolicy } from "./match.js";
 
 export const FAIL_CLOSED_VERDICT: PolicyVerdict = "require_approval";
 
