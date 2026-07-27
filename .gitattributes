@@ -1,0 +1,20 @@
+# Check every text file out with LF on every platform. Without this, git's
+# core.autocrlf rewrites line endings on Windows checkouts and prettier — which
+# defaults to endOfLine: "lf" — reports the whole tree as unformatted, so
+# `pnpm format:check` fails locally while passing in CI.
+* text=auto eol=lf
+
+# Shell scripts break outright if they are checked out with CRLF.
+*.sh text eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.zip binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
