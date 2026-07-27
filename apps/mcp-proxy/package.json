@@ -4,14 +4,14 @@
   "type": "module",
   "description": "Self-hostable MCP-native approval gateway: a transparent proxy that gates tools/call on the Seal approval engine.",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/matheusPavaneli/approval-as-an-api/tree/main/apps/mcp-proxy#readme",
+  "homepage": "https://github.com/useseal/seal/tree/main/apps/mcp-proxy#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/matheusPavaneli/approval-as-an-api.git",
+    "url": "git+https://github.com/useseal/seal.git",
     "directory": "apps/mcp-proxy"
   },
   "bugs": {
-    "url": "https://github.com/matheusPavaneli/approval-as-an-api/issues"
+    "url": "https://github.com/useseal/seal/issues"
   },
   "keywords": [
     "mcp",
