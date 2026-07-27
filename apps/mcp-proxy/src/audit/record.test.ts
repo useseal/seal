@@ -29,8 +29,15 @@ async function logPath(): Promise<string> {
 
 const input = { action: "create_refund", payload: { amount: 100 }, policyKey: "refunds" };
 
-async function flush(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 10));
+// Appends are fire-and-forget, so the assertion has to wait for the file to catch up.
+// A fixed sleep races the writer and fails under load.
+async function settled<T>(read: () => Promise<T[]>, count: number, timeoutMs = 5000): Promise<T[]> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const items = await read();
+    if (items.length >= count || Date.now() >= deadline) return items;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
 }
 
 describe("recordToAuditLog", () => {
@@ -43,9 +50,8 @@ describe("recordToAuditLog", () => {
     });
 
     await gate.require(input);
-    await flush();
 
-    const records = await readAuditLog(path);
+    const records = await settled(() => readAuditLog(path), 3);
     expect(records.map((r) => r.type)).toEqual([
       "policy.evaluated",
       "approval.created",
@@ -63,9 +69,8 @@ describe("recordToAuditLog", () => {
     });
 
     await gate.require(input);
-    await flush();
 
-    const [evaluated] = await readAuditLog(path);
+    const [evaluated] = await settled(() => readAuditLog(path), 1);
     expect(evaluated?.data).toMatchObject({ policyKey: "refunds", verdict: "allow" });
   });
 
@@ -76,7 +81,7 @@ describe("recordToAuditLog", () => {
     const view = { id: "x", status: "approved", action: "a", payload: {} } as ApprovalRequestView;
 
     record({ type: "approval.created", view });
-    await flush();
+    await settled(() => Promise.resolve(onError.mock.calls), 1);
 
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "disk full" }));
   });
