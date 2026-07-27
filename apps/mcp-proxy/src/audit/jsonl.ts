@@ -58,16 +58,20 @@ export async function verifyAuditLog(path: string): Promise<VerifyChainResult> {
   return verifyChainRows(await readAuditLog(path));
 }
 
-export async function createLocalAuditLog(options: LocalAuditLogOptions): Promise<LocalAuditLog> {
+export function createLocalAuditLog(options: LocalAuditLogOptions): LocalAuditLog {
   const now = options.now ?? Date.now;
-  const existing = await readAuditLog(options.path);
-  const last = existing.at(-1);
-  let seq = last?.seq ?? 0;
-  let prevHash = last?.hash ?? GENESIS_PREV_HASH;
+  let seq = 0;
+  let prevHash = GENESIS_PREV_HASH;
 
   // Appends must not interleave: seq and prevHash are read-modify-write state, and a
   // concurrent write would fork the chain into something verify() reports as broken.
-  let queue: Promise<unknown> = Promise.resolve();
+  // Reading an existing file seeds that state, so it is the head of the same queue
+  // rather than an await at construction — callers stay synchronous.
+  let queue: Promise<unknown> = readAuditLog(options.path).then((existing) => {
+    const last = existing.at(-1);
+    seq = last?.seq ?? 0;
+    prevHash = last?.hash ?? GENESIS_PREV_HASH;
+  });
 
   return {
     append(input: AppendInput): Promise<LocalAuditRecord> {

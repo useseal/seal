@@ -52,10 +52,14 @@ export {
 export { recordToAuditLog } from "./audit/record.js";
 export { defineConfig } from "./config/define.js";
 export {
+  buildGate,
   findConfigPath,
   loadProxyConfig,
   resolveRun,
   loadAndResolve,
+  type BuiltGate,
+  type GateDeps,
+  type LocalGateDeps,
   type ResolvedRun,
 } from "./config/load.js";
 
@@ -174,8 +178,11 @@ async function main(argv: readonly string[]): Promise<void> {
   if (configPath) {
     const resolved = await loadAndResolve(configPath, cli.upstreamName);
     if (!resolved.ok) throw new Error(resolved.error.message);
-    const { spec, policy, port, upstreamName }: ResolvedRun = resolved.value;
-    console.error(`[${MCP_PROXY_PACKAGE}] config ${configPath}, upstream ${upstreamName}`);
+    const { spec, policy, port, upstreamName, mode, auditPath }: ResolvedRun = resolved.value;
+    const where = auditPath ? `, audit ${auditPath}` : "";
+    console.error(
+      `[${MCP_PROXY_PACKAGE}] ${mode} mode, config ${configPath}, upstream ${upstreamName}${where}`,
+    );
     await run(spec, cli.port ?? port, policy, onError);
     return;
   }

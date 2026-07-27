@@ -1,11 +1,14 @@
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 
 import { SealProxyConfig, type SealProxyConfig as Config } from "@seal-dev/shared";
 import { describe, expect, it } from "vitest";
 
-import { findConfigPath, loadProxyConfig, resolveRun } from "./load.js";
+import { NO_TTY_MESSAGE, type TerminalIo } from "../approval/terminal.js";
+
+import { buildGate, findConfigPath, loadProxyConfig, resolveRun } from "./load.js";
 
 function parse(raw: unknown): Config {
   const p = SealProxyConfig.safeParse(raw);
@@ -160,5 +163,104 @@ describe("loadProxyConfig", () => {
     await writeFile(path, JSON.stringify({ upstreams: [] }));
     const res = await loadProxyConfig(path);
     expect(res.ok).toBe(false);
+  });
+});
+
+describe("local mode", () => {
+  const requirePolicy = {
+    match: {},
+    rules: [{ when: [], then: "require_approval" }],
+    approvers: { channel: "dashboard", timeoutSeconds: 60 },
+  };
+
+  const localRaw = (overrides: Record<string, unknown> = {}) => ({
+    policies: { default: requirePolicy },
+    upstreams: [{ name: "git", transport: "stdio", command: "git-mcp", policyKey: "default" }],
+    ...overrides,
+  });
+
+  function fakeTerminal(): TerminalIo & { closed: () => boolean } {
+    let closed = false;
+    return {
+      input: new PassThrough(),
+      output: new PassThrough(),
+      close: () => {
+        closed = true;
+      },
+      closed: () => closed,
+    };
+  }
+
+  it("infers local mode when the config declares no seal block", () => {
+    expect(parse(localRaw()).mode).toBe("local");
+  });
+
+  it("infers cloud mode when a seal block is present", () => {
+    expect(stdioConfig().mode).toBe("cloud");
+  });
+
+  it("builds a local gate with no api key in the environment", () => {
+    const terminal = fakeTerminal();
+    const res = resolveRun(
+      parse(localRaw()),
+      undefined,
+      {},
+      {
+        buildGate: (c) => buildGate(c, {}, { openTerminal: () => terminal }),
+      },
+    );
+
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.value.mode).toBe("local");
+    expect(res.value.auditPath).toBe("seal-audit.jsonl");
+    res.value.close();
+    expect(terminal.closed()).toBe(true);
+  });
+
+  it("honours a configured audit path", () => {
+    const res = buildGate(
+      parse(localRaw({ auditPath: "trail.jsonl" })),
+      {},
+      {
+        openTerminal: fakeTerminal,
+      },
+    );
+
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.value.auditPath).toBe("trail.jsonl");
+  });
+
+  it("refuses local mode without policies", () => {
+    const res = buildGate(
+      parse({ upstreams: localRaw().upstreams }),
+      {},
+      { openTerminal: fakeTerminal },
+    );
+
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.error.message).toContain("policies");
+  });
+
+  it("refuses local mode when there is no controlling terminal", () => {
+    const res = buildGate(parse(localRaw()), {}, { openTerminal: () => undefined });
+
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.error.message).toBe(NO_TTY_MESSAGE);
+  });
+
+  it("rejects a config that mixes local mode with a seal block", () => {
+    const parsed = SealProxyConfig.safeParse(
+      localRaw({ mode: "local", seal: { apiUrl: "https://api.example.com" } }),
+    );
+    expect(parsed.success).toBe(false);
+  });
+
+  it("rejects cloud mode without a seal block", () => {
+    const parsed = SealProxyConfig.safeParse(localRaw({ mode: "cloud" }));
+    expect(parsed.success).toBe(false);
   });
 });

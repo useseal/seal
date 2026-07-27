@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { PolicyDefinition } from "./policy.js";
+
 export const ProxyTransport = z.enum(["stdio", "http"]);
 export type ProxyTransport = z.infer<typeof ProxyTransport>;
 
@@ -61,15 +63,45 @@ export const ProxyUpstreamConfig = z.discriminatedUnion("transport", [
 ]);
 export type ProxyUpstreamConfig = z.infer<typeof ProxyUpstreamConfig>;
 
-export const SealProxyConfig = z.object({
-  seal: z.object({
-    apiUrl: z.string().url(),
-    apiKeyEnv: z.string().min(1).default("SEAL_API_KEY"),
-  }),
-  asyncMode: ProxyAsyncMode.optional(),
-  port: z.number().int().min(1).max(65535).optional(),
-  upstreams: z.array(ProxyUpstreamConfig).min(1),
-});
+export const ProxyMode = z.enum(["local", "cloud"]);
+export type ProxyMode = z.infer<typeof ProxyMode>;
+
+export const DEFAULT_LOCAL_AUDIT_PATH = "seal-audit.jsonl";
+
+export const SealProxyConfig = z
+  .object({
+    mode: ProxyMode.optional(),
+    seal: z
+      .object({
+        apiUrl: z.string().url(),
+        apiKeyEnv: z.string().min(1).default("SEAL_API_KEY"),
+      })
+      .optional(),
+    policies: z.record(z.string().trim().min(1).max(200), PolicyDefinition).optional(),
+    auditPath: z.string().min(1).optional(),
+    asyncMode: ProxyAsyncMode.optional(),
+    port: z.number().int().min(1).max(65535).optional(),
+    upstreams: z.array(ProxyUpstreamConfig).min(1),
+  })
+  // `mode` is inferred from what the config actually declares, so an existing cloud
+  // config keeps working untouched and a local one never has to name a mode.
+  .transform((config) => ({ ...config, mode: config.mode ?? (config.seal ? "cloud" : "local") }))
+  .superRefine((config, ctx) => {
+    if (config.mode === "cloud" && !config.seal) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["seal"],
+        message: 'mode "cloud" requires a `seal` block with apiUrl',
+      });
+    }
+    if (config.mode === "local" && config.seal) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["seal"],
+        message: 'mode "local" must not declare a `seal` block — it never calls the API',
+      });
+    }
+  });
 export type SealProxyConfig = z.infer<typeof SealProxyConfig>;
 export type SealProxyConfigInput = z.input<typeof SealProxyConfig>;
 

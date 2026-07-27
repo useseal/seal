@@ -20,7 +20,7 @@ async function logPath(): Promise<string> {
 describe("local audit log", () => {
   it("chains hashes across appends", async () => {
     const path = await logPath();
-    const log = await createLocalAuditLog({ path });
+    const log = createLocalAuditLog({ path });
 
     const first = await log.append({ type: "approval.created", data: { a: 1 } });
     const second = await log.append({ type: "approval.decided", data: { a: 2 } });
@@ -34,10 +34,10 @@ describe("local audit log", () => {
 
   it("resumes the chain when reopening an existing log", async () => {
     const path = await logPath();
-    const first = await createLocalAuditLog({ path });
+    const first = createLocalAuditLog({ path });
     const one = await first.append({ type: "approval.created", data: {} });
 
-    const reopened = await createLocalAuditLog({ path });
+    const reopened = createLocalAuditLog({ path });
     const two = await reopened.append({ type: "approval.decided", data: {} });
 
     expect(two.seq).toBe(2);
@@ -47,7 +47,7 @@ describe("local audit log", () => {
 
   it("keeps the chain intact under concurrent appends", async () => {
     const path = await logPath();
-    const log = await createLocalAuditLog({ path });
+    const log = createLocalAuditLog({ path });
 
     await Promise.all(
       Array.from({ length: 25 }, (_, i) => log.append({ type: "approval.created", data: { i } })),
@@ -60,7 +60,7 @@ describe("local audit log", () => {
 
   it("detects a tampered record", async () => {
     const path = await logPath();
-    const log = await createLocalAuditLog({ path });
+    const log = createLocalAuditLog({ path });
     await log.append({ type: "approval.created", data: { amount: 1 } });
     await log.append({ type: "approval.decided", data: { amount: 1 } });
 
@@ -78,7 +78,7 @@ describe("local audit log", () => {
 
   it("detects a removed record", async () => {
     const path = await logPath();
-    const log = await createLocalAuditLog({ path });
+    const log = createLocalAuditLog({ path });
     await log.append({ type: "approval.created", data: {} });
     await log.append({ type: "approval.decided", data: {} });
     await log.append({ type: "approval.expired", data: {} });

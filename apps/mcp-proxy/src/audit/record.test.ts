@@ -36,7 +36,7 @@ async function flush(): Promise<void> {
 describe("recordToAuditLog", () => {
   it("writes a verifiable trail for an auto-approved call", async () => {
     const path = await logPath();
-    const log = await createLocalAuditLog({ path });
+    const log = createLocalAuditLog({ path });
     const gate = createLocalGate({
       policies: { refunds: allowPolicy },
       onEvent: recordToAuditLog(log, () => undefined),
@@ -56,7 +56,7 @@ describe("recordToAuditLog", () => {
 
   it("records the verdict and the policy key that produced it", async () => {
     const path = await logPath();
-    const log = await createLocalAuditLog({ path });
+    const log = createLocalAuditLog({ path });
     const gate = createLocalGate({
       policies: { refunds: allowPolicy },
       onEvent: recordToAuditLog(log, () => undefined),
