@@ -13,6 +13,7 @@ import {
   type PolicyResult,
 } from "@seal-dev/shared";
 
+import type { Decider } from "../approval/terminal.js";
 import type { ApprovalGate } from "../interceptor/tools-call.js";
 
 export const DEFAULT_LOCAL_TTL_SECONDS = 300;
@@ -35,6 +36,7 @@ export interface LocalGateOptions {
   readonly policies: Readonly<Record<string, PolicyDefinition>>;
   readonly defaultTtlSeconds?: number;
   readonly now?: () => number;
+  readonly decider?: Decider;
 }
 
 export interface LocalApproval {
@@ -49,6 +51,7 @@ export interface LocalGate extends ApprovalGate {
 
 interface Entry {
   view: ApprovalRequestView;
+  abort: AbortController;
   verdict: PolicyResult["verdict"];
   expiresAtMs: number | undefined;
   waiters: ((view: ApprovalRequestView) => void)[];
@@ -71,6 +74,7 @@ export function createLocalGate(options: LocalGateOptions): LocalGate {
   const settle = (entry: Entry, status: ApprovalStatus, patch: Partial<ApprovalRequestView>) => {
     if (entry.timer) clearTimeout(entry.timer);
     entry.timer = undefined;
+    entry.abort.abort();
     entry.view = { ...entry.view, ...patch, status };
     const waiters = entry.waiters;
     entry.waiters = [];
@@ -86,6 +90,25 @@ export function createLocalGate(options: LocalGateOptions): LocalGate {
     }
     entry.timer = setTimeout(() => settle(entry, "expired", {}), ms);
     entry.timer.unref?.();
+  };
+
+  // Fire-and-forget: require() must return the pending view immediately so the caller
+  // can wait() on it, while the human is asked out of band. A decider that declines to
+  // answer leaves the approval pending, and the expiry timer settles it fail-closed.
+  const askDecider = (entry: Entry) => {
+    const decider = options.decider;
+    if (!decider) return;
+    void decider(entry.view, entry.abort.signal)
+      .then((decision) => {
+        if (!decision || entry.view.status !== "pending") return;
+        settle(entry, decision.verdict === "approved" ? "approved" : "rejected", {
+          feedback: decision.feedback ?? null,
+          editedPayload: decision.editedPayload ?? null,
+        });
+      })
+      .catch(() => {
+        if (entry.view.status === "pending") settle(entry, "rejected", { feedback: null });
+      });
   };
 
   return {
@@ -114,13 +137,17 @@ export function createLocalGate(options: LocalGateOptions): LocalGate {
 
       const entry: Entry = {
         view,
+        abort: new AbortController(),
         verdict: result.verdict,
         expiresAtMs,
         waiters: [],
         timer: undefined,
       };
       entries.set(view.id, entry);
-      if (!settled) armExpiry(entry);
+      if (!settled) {
+        armExpiry(entry);
+        askDecider(entry);
+      }
 
       if (entry.view.status === "rejected") {
         return Promise.reject(new LocalGateError("rejected", "Approval was rejected"));

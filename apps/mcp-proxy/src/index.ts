@@ -29,6 +29,14 @@ export {
 } from "./gate/local.js";
 export { DEFAULT_ASYNC_MODE, pendingResult, type AsyncMode } from "./approval/async.js";
 export { applyDecision } from "./approval/resume.js";
+export {
+  createTerminalDecider,
+  openControllingTerminal,
+  sanitizeForTerminal,
+  NO_TTY_MESSAGE,
+  type Decider,
+  type TerminalIo,
+} from "./approval/terminal.js";
 export { defineConfig } from "./config/define.js";
 export {
   findConfigPath,

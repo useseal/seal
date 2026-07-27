@@ -180,6 +180,58 @@ describe("createLocalGate", () => {
     expect(stored[0]?.verdict).toBe("deny");
   });
 
+  it("settles a pending approval with the decider's verdict", async () => {
+    const gate = createLocalGate({
+      policies: { refunds: policy({ rules: [{ when: [], then: "require_approval" }] }) },
+      decider: () => Promise.resolve({ verdict: "approved" }),
+    });
+
+    const created = await gate.require(input);
+
+    expect(created.status).toBe("pending");
+    await expect(gate.wait(created.id)).resolves.toMatchObject({ status: "approved" });
+  });
+
+  it("leaves the approval pending when the decider declines to answer", async () => {
+    const gate = createLocalGate({
+      policies: { refunds: policy({ rules: [{ when: [], then: "require_approval" }] }) },
+      decider: () => Promise.resolve(undefined),
+    });
+    const created = await gate.require(input);
+
+    const waiting = gate.wait(created.id);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    await expect(waiting).resolves.toMatchObject({ status: "expired" });
+  });
+
+  it("fails closed when the decider throws", async () => {
+    const gate = createLocalGate({
+      policies: { refunds: policy({ rules: [{ when: [], then: "require_approval" }] }) },
+      decider: () => Promise.reject(new Error("terminal gone")),
+    });
+    const created = await gate.require(input);
+
+    await expect(gate.wait(created.id)).resolves.toMatchObject({ status: "rejected" });
+  });
+
+  it("aborts the decider once the approval settles another way", async () => {
+    let seen: AbortSignal | undefined;
+    const gate = createLocalGate({
+      policies: { refunds: policy({ rules: [{ when: [], then: "require_approval" }] }) },
+      decider: (_view, signal) => {
+        seen = signal;
+        return new Promise(() => undefined);
+      },
+    });
+    const created = await gate.require(input);
+
+    expect(seen?.aborted).toBe(false);
+    await gate.decide(created.id, { verdict: "rejected" });
+
+    expect(seen?.aborted).toBe(true);
+  });
+
   it("records the policy verdict alongside the view", async () => {
     const gate = createLocalGate({
       policies: { refunds: policy({ rules: [{ when: [], then: "require_approval" }] }) },
