@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 
 import { createGate } from "@seal-dev/sdk";
 
+import { verifyAuditLog } from "./audit/jsonl.js";
 import { findConfigPath, loadAndResolve, type ResolvedRun } from "./config/load.js";
 import { createHttpProxy } from "./server/http.js";
 import { runStdioProxy, type ProxyPolicy } from "./server/stdio.js";
@@ -37,6 +38,18 @@ export {
   type Decider,
   type TerminalIo,
 } from "./approval/terminal.js";
+export {
+  createLocalAuditLog,
+  parseAuditLog,
+  readAuditLog,
+  verifyAuditLog,
+  LOCAL_ACTOR,
+  LOCAL_ORG_ID,
+  type AppendInput,
+  type LocalAuditLog,
+  type LocalAuditRecord,
+} from "./audit/jsonl.js";
+export { recordToAuditLog } from "./audit/record.js";
 export { defineConfig } from "./config/define.js";
 export {
   findConfigPath,
@@ -70,6 +83,7 @@ interface CliArgs {
   port: number | undefined;
   configPath: string | undefined;
   upstreamName: string | undefined;
+  verifyPath: string | undefined;
 }
 
 function parseArgs(argv: readonly string[]): CliArgs {
@@ -79,6 +93,7 @@ function parseArgs(argv: readonly string[]): CliArgs {
   let port: number | undefined;
   let configPath: string | undefined;
   let upstreamName: string | undefined;
+  let verifyPath: string | undefined;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -93,6 +108,7 @@ function parseArgs(argv: readonly string[]): CliArgs {
     else if (arg === "--upstream-url") url = next();
     else if (arg === "--config") configPath = next();
     else if (arg === "--upstream") upstreamName = next();
+    else if (arg === "--verify") verifyPath = next();
     else if (arg === "--port") {
       port = Number.parseInt(next(), 10);
       if (Number.isNaN(port)) throw new Error("--port must be a number");
@@ -104,7 +120,18 @@ function parseArgs(argv: readonly string[]): CliArgs {
     : command
       ? { transport: "stdio", command, args }
       : undefined;
-  return { spec, port, configPath, upstreamName };
+  return { spec, port, configPath, upstreamName, verifyPath };
+}
+
+async function verifyCommand(path: string): Promise<void> {
+  const result = await verifyAuditLog(path);
+  if (result.intact) {
+    console.error(`[${MCP_PROXY_PACKAGE}] audit chain intact — ${result.count} events in ${path}`);
+    return;
+  }
+  throw new Error(
+    `audit chain broken at seq ${result.firstBrokenSeq ?? "?"} of ${result.count} in ${path}`,
+  );
 }
 
 function describe(spec: UpstreamSpec): string {
@@ -137,6 +164,10 @@ async function run(
 
 async function main(argv: readonly string[]): Promise<void> {
   const cli = parseArgs(argv);
+  if (cli.verifyPath) {
+    await verifyCommand(cli.verifyPath);
+    return;
+  }
   const onError = (error: Error): void => console.error(`[${MCP_PROXY_PACKAGE}]`, error.message);
 
   const configPath = cli.configPath ?? (await findConfigPath(process.cwd()));

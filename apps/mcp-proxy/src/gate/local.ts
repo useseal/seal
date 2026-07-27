@@ -37,7 +37,20 @@ export interface LocalGateOptions {
   readonly defaultTtlSeconds?: number;
   readonly now?: () => number;
   readonly decider?: Decider;
+  readonly onEvent?: (event: LocalGateEvent) => void;
 }
+
+export type LocalGateEvent =
+  | {
+      readonly type: "policy.evaluated";
+      readonly view: ApprovalRequestView;
+      readonly verdict: PolicyResult["verdict"];
+      readonly policyKey: string;
+      readonly applied: boolean;
+    }
+  | { readonly type: "approval.created"; readonly view: ApprovalRequestView }
+  | { readonly type: "approval.decided"; readonly view: ApprovalRequestView }
+  | { readonly type: "approval.expired"; readonly view: ApprovalRequestView };
 
 export interface LocalApproval {
   readonly view: ApprovalRequestView;
@@ -71,11 +84,18 @@ export function createLocalGate(options: LocalGateOptions): LocalGate {
   const now = options.now ?? Date.now;
   const entries = new Map<string, Entry>();
 
+  const emit = (event: LocalGateEvent) => options.onEvent?.(event);
+
   const settle = (entry: Entry, status: ApprovalStatus, patch: Partial<ApprovalRequestView>) => {
     if (entry.timer) clearTimeout(entry.timer);
     entry.timer = undefined;
     entry.abort.abort();
     entry.view = { ...entry.view, ...patch, status };
+    emit(
+      status === "expired"
+        ? { type: "approval.expired", view: entry.view }
+        : { type: "approval.decided", view: entry.view },
+    );
     const waiters = entry.waiters;
     entry.waiters = [];
     for (const resolve of waiters) resolve(entry.view);
@@ -144,6 +164,15 @@ export function createLocalGate(options: LocalGateOptions): LocalGate {
         timer: undefined,
       };
       entries.set(view.id, entry);
+      emit({
+        type: "policy.evaluated",
+        view,
+        verdict: result.verdict,
+        policyKey: input.policyKey,
+        applied: result.applied,
+      });
+      emit({ type: "approval.created", view });
+      if (entry.view.status !== "pending") emit({ type: "approval.decided", view: entry.view });
       if (!settled) {
         armExpiry(entry);
         askDecider(entry);
