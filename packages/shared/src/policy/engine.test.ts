@@ -1,7 +1,13 @@
-import type { PolicyApprovers, PolicyDefinition, PolicyInput, PolicyRule } from "@seal-dev/shared";
 import { describe, expect, it } from "vitest";
 
-import { evaluate, FAIL_CLOSED_VERDICT } from "./policy.engine.js";
+import type {
+  PolicyApprovers,
+  PolicyDefinition,
+  PolicyInput,
+  PolicyRule,
+} from "../schemas/policy.js";
+
+import { evaluate, FAIL_CLOSED_VERDICT } from "./engine.js";
 
 const approvers: PolicyApprovers = {
   channel: "slack",

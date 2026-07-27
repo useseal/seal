@@ -1,7 +1,9 @@
-import type { ConditionOp, PolicyInput } from "@seal-dev/shared";
 import { describe, expect, it } from "vitest";
 
-import { evaluateCondition, getByPath } from "./policy.conditions.js";
+import type { ConditionOp } from "../schemas/enums.js";
+import type { PolicyInput } from "../schemas/policy.js";
+
+import { evaluateCondition, getByPath } from "./conditions.js";
 
 const input: PolicyInput = {
   action: "refund.create",

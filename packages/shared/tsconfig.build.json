@@ -1,8 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "jsx": "react-jsx",
-    "lib": ["ES2023", "DOM"],
     "composite": false,
     "declaration": true,
     "declarationMap": false,
@@ -10,6 +8,6 @@
     "emitDeclarationOnly": false,
     "noEmit": false
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "include": ["src/**/*.ts"],
   "exclude": ["**/*.test.ts", "dist", "dist-tsc", "node_modules"]
 }

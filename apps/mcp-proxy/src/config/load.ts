@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 
 import { createGate } from "@seal-dev/sdk";
 import {
+  DEFAULT_LOCAL_AUDIT_PATH,
   err,
   ok,
   SealProxyConfig,
@@ -14,6 +15,16 @@ import {
   type SealProxyConfig as SealProxyConfigType,
 } from "@seal-dev/shared";
 
+import {
+  createTerminalDecider,
+  NO_TTY_MESSAGE,
+  openControllingTerminal,
+  type Decider,
+  type TerminalIo,
+} from "../approval/terminal.js";
+import { createLocalAuditLog } from "../audit/jsonl.js";
+import { recordToAuditLog } from "../audit/record.js";
+import { createLocalGate } from "../gate/local.js";
 import type { ProxyPolicy } from "../server/stdio.js";
 import type { UpstreamSpec } from "../transports/upstream.js";
 
@@ -31,6 +42,9 @@ export interface ResolvedRun {
   readonly policy: ProxyPolicy;
   readonly port: number | undefined;
   readonly upstreamName: string;
+  readonly mode: "local" | "cloud";
+  readonly auditPath: string | undefined;
+  readonly close: () => void;
 }
 
 async function fileExists(path: string): Promise<boolean> {
@@ -119,10 +133,89 @@ function buildSpec(
   return ok({ transport: "http", url: upstream.url });
 }
 
+function buildCloudGate(
+  config: SealProxyConfigType,
+  env: NodeJS.ProcessEnv,
+  warn: (message: string) => void,
+): Result<BuiltGate, DomainError> {
+  const seal = config.seal;
+  if (!seal) return err(validationError('mode "cloud" requires a `seal` block'));
+  // Tolerated so the switch stays one added block, but never silently: an operator
+  // would assume a stale local policies map is still in force.
+  if (config.policies && Object.keys(config.policies).length > 0) {
+    warn(
+      "cloud mode ignores the local `policies` map — policies come from the dashboard; remove it from the config to avoid confusion",
+    );
+  }
+  const apiKey = env[seal.apiKeyEnv];
+  if (!apiKey) return err(validationError(`Missing env var ${seal.apiKeyEnv} (seal API key)`));
+  return ok({
+    gate: createGate({ baseUrl: seal.apiUrl, apiKey }),
+    auditPath: undefined,
+    close: () => undefined,
+  });
+}
+
+export interface LocalGateDeps {
+  openTerminal?: () => TerminalIo | undefined;
+  onError?: (error: Error) => void;
+  onWarn?: (message: string) => void;
+}
+
+function buildLocalGate(
+  config: SealProxyConfigType,
+  deps: LocalGateDeps = {},
+): Result<BuiltGate, DomainError> {
+  const policies = config.policies ?? {};
+  if (Object.keys(policies).length === 0) {
+    return err(
+      validationError(
+        'mode "local" needs a `policies` map — without one every tool call fails closed',
+      ),
+    );
+  }
+
+  // Nothing could answer a pending approval, so every call would gate until it expired.
+  const openTerminal = deps.openTerminal ?? openControllingTerminal;
+  const terminal = openTerminal();
+  if (!terminal) return err(validationError(NO_TTY_MESSAGE));
+
+  const auditPath = config.auditPath ?? DEFAULT_LOCAL_AUDIT_PATH;
+  const log = createLocalAuditLog({ path: auditPath });
+  const onError = deps.onError ?? (() => undefined);
+  const decider: Decider = createTerminalDecider(terminal);
+
+  return ok({
+    gate: createLocalGate({ policies, decider, onEvent: recordToAuditLog(log, onError) }),
+    auditPath,
+    close: () => terminal.close(),
+  });
+}
+
+export function buildGate(
+  config: SealProxyConfigType,
+  env: NodeJS.ProcessEnv = process.env,
+  deps: LocalGateDeps = {},
+): Result<BuiltGate, DomainError> {
+  const warn = deps.onWarn ?? ((message: string) => console.error(`[seal] ${message}`));
+  return config.mode === "cloud" ? buildCloudGate(config, env, warn) : buildLocalGate(config, deps);
+}
+
+export interface GateDeps {
+  buildGate(config: SealProxyConfigType): Result<BuiltGate, DomainError>;
+}
+
+export interface BuiltGate {
+  readonly gate: ProxyPolicy["gate"];
+  readonly auditPath: string | undefined;
+  readonly close: () => void;
+}
+
 export function resolveRun(
   config: SealProxyConfigType,
   upstreamName: string | undefined,
   env: NodeJS.ProcessEnv = process.env,
+  deps: GateDeps = { buildGate: (c) => buildGate(c, env) },
 ): Result<ResolvedRun, DomainError> {
   const upstream = upstreamName
     ? config.upstreams.find((u) => u.name === upstreamName)
@@ -139,16 +232,14 @@ export function resolveRun(
     );
   }
 
-  const apiKey = env[config.seal.apiKeyEnv];
-  if (!apiKey) {
-    return err(validationError(`Missing env var ${config.seal.apiKeyEnv} (seal API key)`));
-  }
-
   const spec = buildSpec(upstream, env);
   if (!spec.ok) return spec;
 
+  const gate = deps.buildGate(config);
+  if (!gate.ok) return gate;
+
   const policy: ProxyPolicy = {
-    gate: createGate({ baseUrl: config.seal.apiUrl, apiKey }),
+    gate: gate.value.gate,
     policyKey: upstream.policyKey,
     ...(config.asyncMode !== undefined ? { asyncMode: config.asyncMode } : {}),
   };
@@ -158,6 +249,9 @@ export function resolveRun(
     policy,
     port: config.port,
     upstreamName: upstream.name,
+    mode: config.mode,
+    auditPath: gate.value.auditPath,
+    close: gate.value.close,
   });
 }
 
@@ -165,9 +259,10 @@ export async function loadAndResolve(
   configPath: string,
   upstreamName: string | undefined,
   env: NodeJS.ProcessEnv = process.env,
+  deps?: GateDeps,
 ): Promise<Result<ResolvedRun, DomainError>> {
   const path = isAbsolute(configPath) ? configPath : resolve(process.cwd(), configPath);
   const config = await loadProxyConfig(path);
   if (!config.ok) return config;
-  return resolveRun(config.value, upstreamName, env);
+  return resolveRun(config.value, upstreamName, env, deps);
 }

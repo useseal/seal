@@ -4,14 +4,14 @@
   "type": "module",
   "description": "Client SDK for the Seal approval API: gate.require(), resume(), and verifyWebhook().",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/matheusPavaneli/approval-as-an-api#readme",
+  "homepage": "https://github.com/useseal/seal#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/matheusPavaneli/approval-as-an-api.git",
+    "url": "git+https://github.com/useseal/seal.git",
     "directory": "packages/sdk"
   },
   "bugs": {
-    "url": "https://github.com/matheusPavaneli/approval-as-an-api/issues"
+    "url": "https://github.com/useseal/seal/issues"
   },
   "keywords": [
     "approval",

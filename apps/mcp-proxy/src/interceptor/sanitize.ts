@@ -1,12 +1,10 @@
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
+import { controlCharsRegex } from "@seal-dev/shared";
 
-// eslint-disable-next-line no-control-regex -- stripping control characters is the point (tool poisoning)
-const CONTROL = new RegExp("[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]", "g");
-const INVISIBLE = new RegExp("[\\u200b-\\u200f\\u2028\\u2029\\u2060\\ufeff]", "g");
 const MAX_LENGTH = 4096;
 
 export function sanitizeText(text: string): string {
-  return text.replace(CONTROL, "").replace(INVISIBLE, "").slice(0, MAX_LENGTH);
+  return text.replace(controlCharsRegex(), "").slice(0, MAX_LENGTH);
 }
 
 const SANITIZED_KEYS = new Set(["description", "title", "name"]);

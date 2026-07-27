@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
-import { canonicalize, type JsonObject } from "@seal-dev/shared";
+import { canonicalize } from "../canonicalize.js";
+import type { JsonObject } from "../schemas/json.js";
 
 export const GENESIS_PREV_HASH = "0".repeat(64);
 export const CURRENT_HASH_VERSION = 2;

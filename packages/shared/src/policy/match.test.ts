@@ -1,7 +1,8 @@
-import type { PolicyInput } from "@seal-dev/shared";
 import { describe, expect, it } from "vitest";
 
-import { globMatch, matchPolicy } from "./policy.match.js";
+import type { PolicyInput } from "../schemas/policy.js";
+
+import { globMatch, matchPolicy } from "./match.js";
 
 const input: PolicyInput = {
   action: "refund.create",

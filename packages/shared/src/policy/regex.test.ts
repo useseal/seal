@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  hasNestedQuantifier,
-  REGEX_INPUT_MAX,
-  REGEX_PATTERN_MAX,
-  safeRegexTest,
-} from "./policy.regex.js";
+import { hasNestedQuantifier, REGEX_INPUT_MAX, REGEX_PATTERN_MAX, safeRegexTest } from "./regex.js";
 
 describe("safeRegexTest", () => {
   it("matches and rejects normally", () => {

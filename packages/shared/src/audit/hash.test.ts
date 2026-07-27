@@ -1,5 +1,6 @@
-import type { JsonObject } from "@seal-dev/shared";
 import { describe, expect, it } from "vitest";
+
+import type { JsonObject } from "../schemas/json.js";
 
 import {
   CURRENT_HASH_VERSION,
@@ -8,7 +9,7 @@ import {
   computeHash,
   GENESIS_PREV_HASH,
   verifyChainRows,
-} from "./audit.hash.js";
+} from "./hash.js";
 
 interface EventInput {
   readonly orgId?: string;
